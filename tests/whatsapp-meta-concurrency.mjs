@@ -36,6 +36,7 @@ try {
         provider_timestamp: "1800000000",
         wa_id: "15550000001",
         status: s,
+        ...(s === "FAILED" ? { provider_error_codes: [130497] } : {}),
       },
     ]);
   }
@@ -140,15 +141,22 @@ try {
     );
     record("duplicate-concurrent-accept-one-message-event");
   }
-  for (const first of ["accept", "callback"]) {
+  for (const [first, callbackStatus] of [
+    ["accept", "READ"],
+    ["callback", "READ"],
+    ["accept", "FAILED"],
+    ["callback", "FAILED"],
+  ]) {
     const j = await setup();
     await begin(db, j);
     await a.query("begin");
     if (first === "accept") await accepted(a, j);
-    else await callback(a, "wamid.NATIVE_FIXTURE");
+    else await callback(a, "wamid.NATIVE_FIXTURE", callbackStatus);
     await b.query("begin");
     const op = await pending(
-      first === "accept" ? callback(b, "wamid.NATIVE_FIXTURE") : accepted(b, j),
+      first === "accept"
+        ? callback(b, "wamid.NATIVE_FIXTURE", callbackStatus)
+        : accepted(b, j),
     );
     await a.query("commit");
     assert.equal((await op.observed).code, undefined);
@@ -157,7 +165,7 @@ try {
     assert.equal(
       (await db.query("select status from messages where direction='OUTBOUND'"))
         .rows[0].status,
-      "READ",
+      callbackStatus,
     );
     assert.equal(
       (
@@ -167,7 +175,17 @@ try {
       ).rows[0].n,
       0,
     );
-    record(first + "-wins-accept-callback");
+    if (callbackStatus === "FAILED") {
+      assert.deepEqual(
+        (
+          await db.query(
+            "select payload->'provider_error_codes' codes from webhook_events where payload->>'kind'='status'",
+          )
+        ).rows,
+        [{ codes: [130497] }],
+      );
+    }
+    record(first + "-wins-accept-callback-" + callbackStatus);
   }
   {
     const j = await setup();

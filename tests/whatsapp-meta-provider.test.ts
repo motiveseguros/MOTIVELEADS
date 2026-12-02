@@ -235,7 +235,7 @@ describe("META worker gates", () => {
     const { store, provider, claim } = workerFixture();
     const f = mock(accepted);
     expect(await runOutboundOnce(randomUUID(), store, provider)).toBe(
-      "RECORDED",
+      "ACCEPTED_META",
     );
     expect(store.acceptMeta).toHaveBeenCalledWith(
       claim,
@@ -258,8 +258,11 @@ describe("META worker gates", () => {
   });
   it("recusa usa somente failMeta com evidência sanitizada", async () => {
     const { store, provider, claim } = workerFixture();
-    mock({ error: { code: 131047 } }, 400);
-    await runOutboundOnce(randomUUID(), store, provider);
+    const f = mock({ error: { code: 131047 } }, 400);
+    expect(await runOutboundOnce(randomUUID(), store, provider)).toBe(
+      "REJECTED_META",
+    );
+    expect(f).toHaveBeenCalledTimes(1);
     expect(store.failMeta).toHaveBeenCalledWith(
       claim,
       expect.objectContaining({
@@ -279,4 +282,29 @@ it("timeout também limita leitura do body", async () => {
   const p = new MetaWhatsAppProvider(env).send(input);
   await vi.advanceTimersByTimeAsync(META_TIMEOUT_MS);
   expect(await p).toMatchObject({ code: "NETWORK_UNCERTAIN" });
+});
+
+it.each(["NETWORK_UNCERTAIN", "PROVIDER_EXCEPTION"] as const)(
+  "worker mantém %s como recuperação, mesmo com falha gravada",
+  async (code) => {
+    const { store, provider } = workerFixture();
+    const send = vi
+      .spyOn(provider, "send")
+      .mockResolvedValue({ status: "FAILED", code });
+    expect(await runOutboundOnce(randomUUID(), store, provider)).toBe(
+      "RECOVERY_REQUIRED",
+    );
+    expect(store.failMeta).toHaveBeenCalledTimes(1);
+    expect(store.acceptMeta).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+  },
+);
+it("falha ao gravar recusa não anuncia rejeição confirmada nem repete POST", async () => {
+  const { store, provider } = workerFixture();
+  const f = mock({ error: { code: 131030 } }, 400);
+  vi.mocked(store.failMeta).mockRejectedValue(new Error("local fixture"));
+  expect(await runOutboundOnce(randomUUID(), store, provider)).toBe(
+    "RECOVERY_REQUIRED",
+  );
+  expect(f).toHaveBeenCalledTimes(1);
 });

@@ -73,7 +73,20 @@ async function main() {
     createOutboundProvider(),
   );
   console.log("Resultado: " + result);
-  if (result === "RECOVERY_REQUIRED") process.exitCode = 1;
+  if (result === "ACCEPTED_META")
+    console.log(
+      "Aceitação registrada. Entrega ainda depende dos callbacks e da conferência no destinatário.",
+    );
+  if (result === "REJECTED_META")
+    console.log(
+      "Tentativa recusada; falha registrada. Não repetir nem reenfileirar este job.",
+    );
+  if (result === "RECOVERY_REQUIRED")
+    console.log(
+      "Resultado incerto. Preservar evidências e reconciliar; não repetir o envio.",
+    );
+  if (result === "REJECTED_META" || result === "RECOVERY_REQUIRED")
+    process.exitCode = 1;
 }
 main().catch(() => {
   console.error(

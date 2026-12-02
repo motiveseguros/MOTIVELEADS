@@ -16,6 +16,8 @@ export interface InboundEvent extends EventIdentity {
 export interface StatusEvent extends EventIdentity {
   kind: "status";
   status: "SENT" | "DELIVERED" | "READ" | "FAILED";
+  /** Optional diagnostic metadata, never part of event identity. No provider text. */
+  provider_error_codes?: number[];
 }
 export type NormalizedEvent = InboundEvent | StatusEvent;
 export interface ProcessingResult {

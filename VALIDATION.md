@@ -1,5 +1,39 @@
 # Verificação — MOTIVE LEADS
 
+## Revisão integrada — 02/12/2026
+
+Branch phase-03b2b2-integrated-review, base 8768013. Combina diagnóstico 015/resultado CLI explícito com Next.js e eslint-config-next 16.4.6, typescript-eslint 8.74.0, minimatch 11.0.10 e cross-spawn 7.1.2. Preview bloqueado. As duas revisões originais foram preservadas byte a byte; esta cópia usa apenas .env.example, sem credenciais.
+
+Resultados integrados:
+
+- Instalação com pnpm install --frozen-lockfile: aprovada, exit 0.
+- pnpm lint, pnpm typecheck e pnpm build: aprovados, sem aviso de segurança do Next.js.
+- pnpm test: 590 testes aprovados em 26 arquivos, exit 0.
+- pnpm format e pnpm format:check: aprovados, exit 0.
+- pnpm audit --json: exit 0, zero vulnerabilidades conhecidas em todas as severidades.
+- PostgreSQL 17.11 LOCAL: 12 cenários aprovados com conexões independentes, incluindo accept × callback FAILED em ambas as ordens. Zero HTTP externo. Não reexecutadas as outras três suítes nativas.
+- HTTP contra Next.js compilado, somente localhost e segredos fictícios: 9 verificações aprovadas (GET 200/403; POST sem assinatura, malformada e raw body alterado 403; JSON/payload autenticado inválido 400; tamanho 413; tipo 415). Servidor encerrado após o teste. Sem configuração/conexão Supabase ou Meta.
+
+A prova HTTP cobre as barreiras anteriores à persistência; não substitui teste end-to-end com Auth/PostgREST/Meta. A migração 015 e a autenticação SQL são cobertas pela suíte PGlite, inclusive upgrade 014→015. Os testes existentes de negócio e RLS fazem parte da regressão completa.
+
+Somente 015 é nova em relação à main; migrations 001–014 permanecem intactas. Nenhum acesso de escrita remoto, deploy, ativação de transporte, alteração de credenciais, envio Meta ou tag. Aplicação futura precisa de 015 antes do parser; não executar automaticamente. Entrega real WhatsApp permanece pendente. Os registros abaixo documentam execuções históricas separadas, não substituem o resultado integrado acima.
+
+## Diagnóstico 03B2B2 — revisão local, 01/12/2026
+
+Base 8768013; branch phase-03b2b2-diagnostics-review, Preview bloqueado. Nova migration 015 somente local, preservando 001–014. Nenhum acesso de escrita remoto, deploy, ativação, alteração de credenciais, envio ou tag nesta revisão. A 014 já está em staging por autorização anterior; aceitação seguida de callback FAILED/130497 não comprova entrega, que continua pendente.
+
+Cobertura nova: códigos numéricos sanitizados e limitados; ausência de diagnóstico compatível; rejeição SQL de campos/tipos arbitrários; callback antes/depois da aceitação; deduplicação independente do diagnóstico, sem sobrescrever o primeiro payload; rollback do lote; upgrade 014→015 preservando dados, grants e SECURITY DEFINER/search_path. Executor distingue aceitação de recusa e mantém resultado incerto como recuperação, sem novo POST.
+
+- pnpm lint e pnpm typecheck: aprovados.
+- pnpm test: 590 testes aprovados em 26 arquivos (32 novos em relação aos 558 anteriores).
+- PostgreSQL nativo 17.11 local: 12 cenários aprovados, incluindo duas novas corridas accept × callback FAILED com preservação de códigos, em conexões independentes e zero HTTP externo. As outras três suítes nativas não foram reexecutadas nesta revisão.
+- pnpm build: primeira execução interrompida pelo aviso de vulnerabilidade da dependência Next.js 16.4.3; segunda execução aprovada, mantendo o aviso. Atualização e regressão de segurança continuam pendentes antes do piloto.
+- pnpm format e pnpm format:check: aprovados.
+
+A 015 altera somente a lista permitida/validação dos códigos e a exclusão desse metadado na comparação de duplicatas. Comparação automatizada da função com a 014 confirmou ausência de mudanças adicionais. Não altera locking, estados, envio, RLS, grants, tabelas ou colunas. Os testes SQL locais não substituem homologação Auth/PostgREST após uma futura publicação autorizada.
+
+Ordem de publicação futura: revisar/aprovar 015, aplicá-la e somente depois publicar o parser. Não executar essa sequência automaticamente. Não há backfill de códigos descartados nem liberação de transporte.
+
 ## Fase 03B2B2 — validação local, 17/11/2026
 
 Base a9cd178 / phase-03b2b1-homologated. Migration 014 somente local; branch phase-03b2b2-review, Preview bloqueado. Nenhum acesso ao banco remoto, db push, envio, token real, configuração Meta, deploy ou tag.

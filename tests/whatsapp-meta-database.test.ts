@@ -171,6 +171,123 @@ beforeEach(async () => {
 afterAll(async () => {
   await db.close();
 });
+it("015 preserva diagnóstico do callback após aceitação sem alterar timestamp", async () => {
+  const j = await setup();
+  await accept(j);
+  await status("wamid.FIXTURE_META", "FAILED", {
+    provider_error_codes: [130497],
+  });
+  expect((await messages())[0]).toMatchObject({
+    status: "FAILED",
+    provider_timestamp: null,
+  });
+  const events = await db.query<{
+    payload: { provider_error_codes: number[] };
+  }>("select payload from webhook_events where payload->>'kind'='status'");
+  expect(events.rows).toHaveLength(1);
+  expect(events.rows[0].payload.provider_error_codes).toEqual([130497]);
+});
+it("015 callback antecipado mantém diagnóstico depois da reconciliação", async () => {
+  const j = await setup();
+  await status("wamid.FIXTURE_META", "FAILED", {
+    provider_error_codes: [130497],
+  });
+  expect(await messages()).toHaveLength(0);
+  await accept(j);
+  expect((await messages())[0].status).toBe("FAILED");
+  const events = await db.query<{
+    codes: number[];
+    resolved_message_id: string;
+  }>(
+    "select e.payload->'provider_error_codes' codes,p.resolved_message_id from whatsapp_pending_statuses p join webhook_events e on e.id=p.event_id",
+  );
+  expect(events.rows[0].codes).toEqual([130497]);
+  expect(events.rows[0].resolved_message_id).toBe((await messages())[0].id);
+});
+it("015 diagnóstico não muda identidade; primeiro evento é preservado", async () => {
+  await accept(await setup());
+  for (const extra of [
+    { provider_error_codes: [130497] },
+    {},
+    { provider_error_codes: [131000] },
+  ])
+    await status("wamid.FIXTURE_META", "FAILED", extra);
+  const events = await db.query<{ codes: number[] }>(
+    "select payload->'provider_error_codes' codes from webhook_events where payload->>'kind'='status'",
+  );
+  expect(events.rows).toEqual([{ codes: [130497] }]);
+});
+it.each([
+  null,
+  [],
+  "130497",
+  ["130497"],
+  [-1],
+  [1.5],
+  [2147483648],
+  [{}],
+  Array(11).fill(1),
+])(
+  "015 RPC recusa diagnóstico inválido %j sem persistência parcial",
+  async (codes) => {
+    await accept(await setup());
+    await expect(
+      status("wamid.FIXTURE_META", "FAILED", { provider_error_codes: codes }),
+    ).rejects.toMatchObject({ code: "22023" });
+    expect((await messages())[0].status).toBe("PENDING");
+    expect(
+      (
+        await db.query(
+          "select id from webhook_events where payload->>'kind'='status'",
+        )
+      ).rows,
+    ).toHaveLength(0);
+  },
+);
+it("015 RPC recusa texto arbitrário e códigos em status sem falha", async () => {
+  await accept(await setup());
+  await expect(
+    status("wamid.FIXTURE_META", "FAILED", {
+      errors: [{ code: 130497, message: "PRIVATE" }],
+    }),
+  ).rejects.toMatchObject({ code: "22023" });
+  await expect(
+    status("wamid.FIXTURE_META", "SENT", { provider_error_codes: [130497] }),
+  ).rejects.toMatchObject({ code: "22023" });
+});
+it("015 rollback do lote inclui status e evidência se evento posterior falhar", async () => {
+  await accept(await setup());
+  const event = {
+    kind: "status",
+    waba_id: "10001",
+    phone_number_id: "20001",
+    external_message_id: "wamid.FIXTURE_META",
+    provider_timestamp: "1800000000",
+    wa_id: "15550000001",
+    status: "FAILED",
+    provider_error_codes: [130497],
+  };
+  await expect(
+    asRole("service_role", "select public.ingest_whatsapp_events($1::jsonb)", [
+      JSON.stringify([
+        event,
+        {
+          ...event,
+          external_message_id: "zz.invalid",
+          provider_error_codes: [-1],
+        },
+      ]),
+    ]),
+  ).rejects.toMatchObject({ code: "22023" });
+  expect((await messages())[0].status).toBe("PENDING");
+  expect(
+    (
+      await db.query(
+        "select id from webhook_events where payload->>'kind'='status'",
+      )
+    ).rows,
+  ).toHaveLength(0);
+});
 it("A–C aceita UMA saída PENDING com texto original, vínculo e timestamp provider NULL", async () => {
   const j = await setup();
   const mid = await accept(j);

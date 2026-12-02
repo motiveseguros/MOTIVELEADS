@@ -20,6 +20,10 @@ const status = z.object({
   recipient_id: waId,
   timestamp,
   status: z.enum(["sent", "delivered", "read", "failed"]),
+  errors: z
+    .array(z.object({ code: z.number().int().min(0).max(2147483647) }))
+    .max(10)
+    .optional(),
 });
 const value = z
   .object({
@@ -96,6 +100,13 @@ export function parseWebhook(payload: unknown): NormalizedEvent[] {
           external_message_id: update.id,
           provider_timestamp: update.timestamp,
           status: statuses[update.status],
+          ...(update.status === "failed" && update.errors?.length
+            ? {
+                provider_error_codes: [
+                  ...new Set(update.errors.map((error) => error.code)),
+                ].sort((a, b) => a - b),
+              }
+            : {}),
         });
       if (events.length > 100)
         throw new Error("Lote de webhook excede o limite.");

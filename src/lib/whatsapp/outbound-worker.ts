@@ -23,7 +23,13 @@ export interface OutboundStore {
   fail(claim: JobClaim, code: ProviderFailure): Promise<void>;
 }
 export type WorkerResult =
-  "DISABLED" | "IDLE" | "HELD" | "RECORDED" | "RECOVERY_REQUIRED";
+  | "DISABLED"
+  | "IDLE"
+  | "HELD"
+  | "RECORDED"
+  | "ACCEPTED_META"
+  | "REJECTED_META"
+  | "RECOVERY_REQUIRED";
 /** One attempt, no polling/retry loop. SQL owns validity, ordering, leases and pre-dispatch recovery.
  * No route, cron or automatic caller. Explicit execution and META configuration are mandatory.
  */
@@ -69,10 +75,17 @@ export async function runOutboundOnce(
   }
   try {
     if (provider.kind === "META") {
-      if (result.status === "ACCEPTED_META")
+      if (result.status === "ACCEPTED_META") {
         await store.acceptMeta(claim, result.messageId);
-      else if (result.status === "FAILED") await store.failMeta(claim, result);
-      else return "RECOVERY_REQUIRED";
+        // Synchronous acceptance is not delivery; callbacks may still report FAILED.
+        return "ACCEPTED_META";
+      } else if (result.status === "FAILED") {
+        await store.failMeta(claim, result);
+        return result.code === "NETWORK_UNCERTAIN" ||
+          result.code === "PROVIDER_EXCEPTION"
+          ? "RECOVERY_REQUIRED"
+          : "REJECTED_META";
+      } else return "RECOVERY_REQUIRED";
     } else if (result.status === "ACCEPTED_FAKE")
       await store.acceptFake(claim, result.receipt);
     else if (result.status === "FAILED") await store.fail(claim, result.code);

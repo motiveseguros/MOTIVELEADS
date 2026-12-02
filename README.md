@@ -1,12 +1,20 @@
-# MOTIVE LEADS — Fase 03B2B2: transporte Meta em revisão
+# MOTIVE LEADS — Fase 03B2B2: entrega WhatsApp pendente
 
 Central interna de captação, gerenciamento e distribuição de leads da Motive Corretora.
 
 Implementação em Next.js App Router, TypeScript strict, Tailwind CSS 4, componentes shadcn/ui, Supabase PostgreSQL/Auth/RLS, ESLint e Git. A Fase 02C homologou o recebimento real do número de teste da Meta. A Fase 03A acrescenta conversão manual de conversa em lead. A Fase 03B1 homologou coleta determinística com criação automática de lead, sem envio, IA/LLM ou distribuição automática.
 
+## Atualização local de segurança — 02/12/2026
+
+Revisão integrada na branch phase-03b2b2-integrated-review, baseada em main/8768013 e reunindo os diagnósticos da 015 com a atualização de segurança. As duas revisões originais foram preservadas. Next.js e eslint-config-next foram atualizados de 16.4.3 para 16.4.6. Dependências de desenvolvimento foram resolvidas dentro das faixas aceitas pelos pais: typescript-eslint 8.74.0, minimatch 11.0.10 e cross-spawn 7.1.2. Sem overrides forçando major nem alteração de regras da aplicação. O lockfile fixa as versões; instalação reproduzível com pnpm install --frozen-lockfile.
+
+A atualização trata [GHSA-mfr8-8qww-v76h](https://github.com/advisories/GHSA-mfr8-8qww-v76h), [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) e [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4). O audit atual não aponta vulnerabilidades conhecidas; isso não equivale a ausência de toda falha possível.
+
+Preview desta branch está bloqueado. Esta cópia não contém .env.local ou credenciais. A migration 015 está presente somente como arquivo local, sem aplicação remota. Nenhuma mudança desta revisão foi publicada ou aplicada remotamente. Migrations 001–014 preservadas. Os registros de fases abaixo são históricos; a entrega real Meta continua pendente e não é comprovada por testes locais. Resultados desta revisão em [VALIDATION.md](VALIDATION.md).
+
 ## Estado da entrega
 
-**Fase 03B2B2 local, somente branch de revisão:** migration 014 e provider Meta server-only, sem aplicação remota ou envio real. Preview bloqueado em phase-03b2b2-review. Os três controles exigidos são banco LIVE, WHATSAPP_OUTBOUND_PROVIDER=META e WHATSAPP_OUTBOUND_EXECUTION_ENABLED=true; defaults continuam fechados. Token sozinho ou deploy não envia. Consulte [PHASE03B2B2_REVIEW.md](PHASE03B2B2_REVIEW.md) para contrato, concorrência, limitações e resultados.
+**Fase 03B2B2 em staging; entrega real ainda não homologada:** migration 014 aplicada e código 8768013 publicado anteriormente. As tentativas controladas produziram aceitação síncrona e posterior callback FAILED/130497, sem confirmação de entrega no aparelho. Estado operacional verificado em 01/12/2026: transporte DISABLED; sem tag de homologação 03B2B2. Os controles independentes continuam sendo banco LIVE, WHATSAPP_OUTBOUND_PROVIDER=META e WHATSAPP_OUTBOUND_EXECUTION_ENABLED=true. Token sozinho ou deploy não envia. O relatório [PHASE03B2B2_REVIEW.md](PHASE03B2B2_REVIEW.md) descreve a revisão local original, não a homologação da entrega.
 
 **Fase 03B2B1 homologada em staging em 16/11/2026:** migration 013 remota, código funcional `ebd8112` na main e deployment READY. Três inbounds reais de um contato novo comprovaram supersede de QUEUED e PROCESSING antes de begin; token revogado recusado com 40001. Estado final: DISABLED, geração 3/fronteira 9, dois legados validity_version=0 intactos, dois jobs novos CANCELLED/PROMPT_SUPERSEDED e último QUEUED. Zero dispatch/OUTBOUND/provider. Marco: `phase-03b2b1-homologated`. RLS SQL remota e limites em [VALIDATION.md](VALIDATION.md); [relatório da 013](PHASE03B2B1_REVIEW.md).
 
@@ -22,9 +30,21 @@ Os testes de banco executam as migrations reais no PostgreSQL embarcado PGlite, 
 
 O exemplo de ambiente contém WHATSAPP_OUTBOUND_PROVIDER=DISABLED, WHATSAPP_OUTBOUND_EXECUTION_ENABLED=false, WHATSAPP_GRAPH_API_VERSION=v27.0 e valores vazios para WHATSAPP_ACCESS_TOKEN e WHATSAPP_OUTBOUND_ALLOWED_PHONE_NUMBER_ID. Todas são server-side; nunca prefixar token com NEXT_PUBLIC nem expor em logs/browser. Nenhum token real é necessário para testes locais.
 
-O comando pnpm outbound:once <UUID-da-conta-de-teste> foi preparado, mas **não executado nesta entrega**. Exige TTY, confirmação vinculada ao projeto/conta e o número Meta de teste autorizado; processa no máximo um job. Não há cron/worker automático. Só executar após autorização futura explícita para envio. Não usar drafts históricos como fila.
+O comando pnpm outbound:once <UUID-da-conta-de-teste> foi usado nas tentativas controladas anteriores; não foi executado na revisão de diagnóstico de 01/12/2026. Exige TTY, confirmação vinculada ao projeto/conta e o número Meta de teste autorizado; processa no máximo um job. Não há cron/worker automático. Só executar após autorização futura explícita para envio. Não usar drafts históricos como fila.
 
 Meta aceita → uma OUTBOUND PENDING com wamid real, provider_timestamp NULL e vínculo único ao job. Status autenticados atualizam a mesma linha. Callbacks antecipados são guardados de forma durável e reconciliados atomicamente. Histórico ordena por COALESCE(provider_timestamp,created_at), sem fabricar horário do provider. Janela de 24h é revalidada em claim/begin; expiração cancela sem POST. Resultado incerto exige reconciliação e nunca reenvio automático.
+
+## Diagnóstico de callback e executor — revisão local de 01/12/2026
+
+Diagnóstico originado em phase-03b2b2-diagnostics-review e agora reunido com segurança em phase-03b2b2-integrated-review; Preview bloqueado para ambas. A migration 015 é somente local; migrations 001–014 permanecem intactas. Não há autorização automática de deploy, aplicação remota ou novo envio. Quando aprovado, aplicar 015 antes de publicar o parser novo: a 014 recusa o campo adicional.
+
+Callbacks FAILED podem incluir provider_error_codes: até dez inteiros entre 0 e 2147483647. O parser extrai apenas errors[].code, deduplica e ordena; descarta títulos, mensagens, URLs, detalhes e outros campos externos. Diagnóstico malformado é recusado integralmente, sem persistência parcial. A RPC valida novamente o contrato e grava os códigos apenas no payload normalizado de webhook_events, inclusive quando o callback antecede acceptMeta. Não há nova tabela/coluna, permissão de leitura para usuários ou exposição no painel.
+
+A identidade de status continua kind, conta (waba_id/phone_number_id), external_message_id, wa_id, status e provider_timestamp. provider_error_codes é metadado: ausência ou mudança não cria outro evento nem altera a deduplicação. O primeiro evento durável prevalece; duplicatas não enriquecem nem sobrescrevem o diagnóstico anterior. Não há backfill de códigos que versões antigas descartaram. A política de identidade inbound/display_name permanece intacta.
+
+O executor distingue ACCEPTED_META (aceitação e persistência confirmadas, **não entrega**) de REJECTED_META (recusa conhecida gravada). RECOVERY_REQUIRED inclui resultado de rede incerto e falha de persistência; exige investigação, sem repetição. RECORDED permanece exclusivo do provider FAKE em testes. Rejeição/recuperação encerram o CLI com código 1. Nenhum resultado provoca retry, ativação, envio adicional ou desligamento automático; finalizar o transporte por operação ADMIN controlada continua parte do roteiro.
+
+O erro 130497 permanece uma pendência externa de homologação. Melhorar diagnóstico não resolve restrição da Meta nem autoriza declarar o piloto comercial pronto.
 
 ## Fase 03B2B1 — validade e ordem antes de qualquer transporte
 

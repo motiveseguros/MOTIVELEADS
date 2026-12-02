@@ -154,9 +154,9 @@ Atualizar README e VALIDATION quando setup, arquitetura ou verificação mudar.
 - 013 não repete dispatch iniciado: recusas conhecidas FAILED, incerteza RECONCILIATION_REQUIRED; backoff só em recuperação pré-dispatch. Preservar marcador e evidência. Se begin vencer, não fingir cancelamento retroativo.
 - Manter provider DISABLED/FAKE só em testes; sem credencial, adapter Meta, cron ou executor automático. Concorrência exige PostgreSQL nativo LOCAL isolado, nunca remoto.
 
-## Fase 03B2B2 — revisão local, transporte não autorizado para operação
+## Fase 03B2B2 — staging, entrega real ainda não homologada
 
-- Exceção de implementação autorizada: adapter META, migration 014 e executor manual, publicados somente em phase-03b2b2-review com Preview bloqueado. Preservar migrations 001–013. Não fazer db push, merge/main, tag, deploy, configurar token real ou executar outbound:once nesta entrega.
+- A 014 já foi aplicada e o código 8768013 publicado com autorização. Tentativas reais anteriores registraram aceitação seguida de FAILED/130497; entrega ao destinatário continua pendente. Não criar tag de homologação nem repetir envio automaticamente. Estado observado em 01/12/2026: transporte DISABLED. Preservar migrations 001–014 e evidência histórica.
 - Três controles independentes: banco LIVE, provider META e execução explicitamente true. Defaults fechados. WHATSAPP_ACCESS_TOKEN exclusivamente server-only; nunca NEXT_PUBLIC, log, erro, banco ou bundle. FAKE continua test-only.
 - Provider faz um POST versionado, timeout 15s, resposta limitada e nenhum retry. Somente begin fornece alvo/texto. 2xx exige um wamid válido; aceitação HTTP não é entrega. Erros guardam apenas categorias e números.
 - acceptMeta separado de acceptFake, transação única para OUTBOUND PENDING, vínculo/job/auditoria e pendências. provider_timestamp NULL, sem invenção; timeline usa COALESCE com created_at. Mesmo job/token/wamid é no-op. Lease inválido/commit perdido exige reconciliação, nunca novo send.
@@ -164,3 +164,16 @@ Atualizar README e VALIDATION quando setup, arquitetura ou verificação mudar.
 - Claim/begin revalidam janela conservadora de 24h pelo inbound; fora dela cancelar com motivo explícito. Preservar validade, geração, fencing e ordem da 013. Não promover jobs históricos.
 - Executor manual exige TTY, UUID da conta e confirmação exata do projeto, limitado ao Phone Number ID de teste 1519898697862586 e no máximo um job. Sem cron, rota, --yes ou pipe. Configurar/operar remotamente exige autorização própria.
 - Testes de provider interceptam HTTP; concorrência somente PostgreSQL local isolado. Não declarar homologação Meta/Auth/PostgREST sem executar. Relatório em PHASE03B2B2_REVIEW.md; riscos de dependências registrados separadamente.
+
+## Diagnóstico 015 — revisão local
+
+- Branch phase-03b2b2-diagnostics-review, Preview bloqueado. Migration 015 ainda não aplicada; código não publicado. Aplicar a migration antes do parser apenas após autorização própria. Não executar outbound:once, ativar LIVE ou modificar credenciais nesta revisão.
+- Só guardar até dez códigos inteiros não negativos/int32 de erros FAILED em webhook_events.payload.provider_error_codes. Não guardar texto arbitrário do provider. RPC valida tipo/tamanho; parser normaliza números únicos/ordenados.
+- Diagnóstico não participa da identidade do status; primeiro payload durável prevalece, sem enriquecimento por duplicata e sem backfill. Preservar limites, atomicidade, RLS, grants, ranking de status, locks e timestamps.
+- ACCEPTED_META não é DELIVERED/READ. REJECTED_META confirma recusa gravada; RECOVERY_REQUIRED mantém incerteza e proíbe resend cego. RECORDED somente FAKE nos testes. Não transformar resultado CLI em prova de entrega.
+
+## Revisão integrada — 02/12/2026
+
+- phase-03b2b2-integrated-review reúne diagnóstico 015 e correções de dependências; Preview bloqueado. Preservar as revisões originais. Sem publicação, migration remota, envio ou tag nesta etapa.
+- Next.js/eslint-config-next 16.4.6 e ferramentas transitivas corrigidas pelo lockfile, dentro das faixas aceitas pelos pais. Não introduzir overrides de major nem alterar regras de negócio para atualizar dependências.
+- Para publicação futura, a 015 precisa preceder o novo parser. Autorizações de envios antigos não autorizam novas tentativas. Homologação local integrada não comprova entrega real Meta.
