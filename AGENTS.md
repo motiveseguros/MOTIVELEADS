@@ -5,11 +5,13 @@
 - Branch phase-human-handoff-review, Preview bloqueado. Preservar migrations 001–015; 016 é nova e local. Não publicar, aplicar remotamente, conectar número real, enviar ou alterar credenciais por consequência desta implementação.
 - ADMIN ativo opera set_whatsapp_conversation_automation pela sessão; require_admin no SQL e auth.uid como único autor. AGENT não opera nem lê estado/eventos técnicos, inclusive com lead atribuído. Sem DML direto das roles API.
 - Ausência de estado = AUTOMATION/revisão 0. HUMAN guarda inbounds sem executar intake. Não apagar ou reescrever dados coletados, leads, contatos, drafts ou mensagens.
-- Lock conversation → automation → jobs; nunca obter account depois da conversation. Cancelar apenas QUEUED/PROCESSING sem dispatch com HUMAN_HANDOFF; revogar token atomicamente e preservar attempts. Dispatch iniciado deve manter evidência e poder ser confirmado/reconciliado.
+- Correção P1/016: ler identidade sem lock → account SHARE → conversation UPDATE → automation/jobs; revalidar identidade após espera. Cancelamento, recuperação, falhas, aceitações e conversão manual respeitam account antes de filhos. Considerar também KEY SHARE implícito de foreign keys.
+- Ingestão/ativação usam account NO KEY UPDATE: exclui outros ingressos/ativação e workers SHARE, mas permite KEY SHARE de FK no encerramento privilegiado direto, cujo trigger já recebe conversation bloqueada. Não adquirir SHARE da conta dentro desse trigger. Não remover constraints, esconder 40P01 com retry ou aumentar timeout. Os registros históricos abaixo descrevem locks anteriores; esta regra prevalece.
+- Cancelar apenas QUEUED/PROCESSING sem dispatch com HUMAN_HANDOFF; revogar token atomicamente e preservar attempts. Dispatch iniciado deve manter evidência e poder ser confirmado/reconciliado.
 - Retomar requer OPEN, sem lead, sessão ACTIVE ou inexistente e nenhuma tentativa PROCESSING/RECONCILIATION_REQUIRED. Usar expected_revision; retry da mesma transição não duplica auditoria.
 - Retomada captura fronteira de drafts. Nenhum replay de draft ou inbound da pausa. O próximo inbound inédito apenas reapresenta a pergunta atual; duplicata não consome resume_pending. Preservar transação inteira se enqueue/auditoria falhar.
 - Este controle não ativa transporte, não é coexistência, não sincroniza celular e não autoriza envio. Manter restrições do executor e os três controles de transporte.
-- Validar concorrência em PostgreSQL local isolado (test:handoff:concurrency), além de upgrade 015→016, negações de autorização/RLS, rollback e regressões.
+- Validar concorrência em PostgreSQL local isolado (test:handoff:concurrency e test:handoff:locks), incluindo barreiras DENTRO das RPCs antes das FKs, além de upgrade 015→016, negações de autorização/RLS, rollback e regressões.
 
 ## Escopo
 

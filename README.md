@@ -18,6 +18,8 @@ As tabelas `whatsapp_conversation_automation` e `whatsapp_automation_events` tê
 
 Concorrência local: `pnpm test:handoff:concurrency`, com `OUTBOUND_TEST_DATABASE_URL` explícita para banco PostgreSQL **local, vazio e isolado**, nome `motive_outbound_test_<sufixo>`. O harness recusa hosts remotos e não lê .env.local. Testes simulam evidência de provider no banco; não fazem chamadas Meta.
 
+Correção P1 antes do dry-run: `pnpm test:handoff:locks` acrescenta barreiras intermediárias dentro das RPCs, antes de inserir eventos/verificar FKs. Pausa e mutadores de job passam por account SHARE antes da conversa; ingestão/ativação usam NO KEY UPDATE, preservando exclusão com workers e compatibilidade com a FK do encerramento direto. A seleção de OPEN é revalidada sob lock antes de criar conversa. Diagnóstico e ordem completa em [HUMAN_HANDOFF_REVIEW.md](HUMAN_HANDOFF_REVIEW.md). As correções SQL ficam somente na 016.
+
 Limites: não sincroniza mensagens enviadas pelo celular, não importa histórico, não suporta BSUID e não cria worker. Mensagens inéditas entregues depois de retomar seguem a ordem de processamento existente; não há reordenação retroativa por timestamp. Revisão de código, aplicação autorizada da 016 antes do novo painel e homologação Auth/PostgREST/UI continuam pendentes. Nada desta revisão foi publicado ou aplicado remotamente.
 
 Central interna de captação, gerenciamento e distribuição de leads da Motive Corretora.

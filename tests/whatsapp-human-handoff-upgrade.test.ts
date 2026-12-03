@@ -67,7 +67,7 @@ it("015→016 preserves legacy data, transport mode, grants and idempotence with
         ),
       );
     const aclSql =
-      "select n.nspname,p.proname,p.proacl,p.prosecdef,p.proconfig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','app_private') and p.proname<>'set_whatsapp_conversation_automation' order by n.nspname,p.proname,p.oid";
+      "select n.nspname,p.proname,p.proacl,p.prosecdef,p.proconfig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','app_private') and p.proname not in ('set_whatsapp_conversation_automation','lock_whatsapp_conversation','lock_whatsapp_job') order by n.nspname,p.proname,p.oid";
     const before = await snapshot(),
       acl = (await db.query(aclSql)).rows;
     await db.exec(
@@ -78,6 +78,20 @@ it("015→016 preserves legacy data, transport mode, grants and idempotence with
     );
     expect(await snapshot()).toEqual(before);
     expect((await db.query(aclSql)).rows).toEqual(acl);
+    const helpers = (
+      await db.query(
+        "select prosecdef,proconfig,has_function_privilege('anon',oid,'EXECUTE') a,has_function_privilege('authenticated',oid,'EXECUTE') b,has_function_privilege('service_role',oid,'EXECUTE') c from pg_proc where proname in ('lock_whatsapp_conversation','lock_whatsapp_job')",
+      )
+    ).rows;
+    expect(helpers).toHaveLength(2);
+    for (const helper of helpers)
+      expect(helper).toEqual({
+        prosecdef: true,
+        proconfig: ['search_path=""'],
+        a: false,
+        b: false,
+        c: false,
+      });
     expect(
       (await db.query("select * from whatsapp_conversation_automation")).rows,
     ).toEqual([]);

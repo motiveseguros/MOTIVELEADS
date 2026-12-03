@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:intake:concurrency": "node tests/whatsapp-intake-concurrency.mjs",
     "test:handoff:concurrency": "node tests/whatsapp-human-handoff-concurrency.mjs",
+    "test:handoff:locks": "node tests/whatsapp-handoff-lock-order.mjs",
     "test:watch": "vitest",
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.mjs",
     "format": "prettier --write .",

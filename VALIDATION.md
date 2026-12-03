@@ -1,5 +1,29 @@
 # Verificação — MOTIVE LEADS
 
+## P1 de handoff — segunda revisão, 03/12/2026
+
+Correção sobre d086664, somente phase-human-handoff-review. SQL concentrado na 016 ainda não aplicada; 001–015 byte a byte preservadas no diff. Sem db push, dry-run, main, tag, deploy, transporte remoto ou Meta.
+
+**Reprodução confirmada:** em PostgreSQL 17.11 local, a RPC original de d086664 foi parada por um trigger de teste BEFORE INSERT outbound_events, depois dos locks de conversation/job. A ingestão original da 015 entrou em outra conexão, obteve account UPDATE e aguardou a conversa. pg_blocking_pids confirmou as esperas intermediárias. Ao liberar o INSERT/FK da pausa, ocorreu 40P01 (uma operação abortou, a outra concluiu). Essa reprodução deliberada da versão anterior está separada dos testes aprovados da correção.
+
+**Correção:** helpers privados obtêm identidade sem lock, account SHARE, conversation UPDATE e job UPDATE, com revalidação de identidade. Handoff, conversão e mutadores de jobs seguem a ordem; begin revalida. Ingestão/ativação usam account NO KEY UPDATE, incompatível com os gates SHARE dos workers e compatível com KEY SHARE implícito de FK no encerramento direto. Nenhum FK/grant/auditoria foi removido. Close × inbound também expôs P0002: foi corrigido selecionando/revalidando OPEN sob lock antes de decidir pela criação, sem retry. Diagnóstico e matriz por função em [HUMAN_HANDOFF_REVIEW.md](HUMAN_HANDOFF_REVIEW.md).
+
+| Suíte PostgreSQL local                  | Resultado                                                      |
+| --------------------------------------- | -------------------------------------------------------------- |
+| pnpm test:handoff:locks                 | 28 cenários aprovados com barreiras intermediárias/revalidação |
+| pnpm test:handoff:concurrency           | 13 aprovados                                                   |
+| pnpm test:outbound:meta:concurrency     | 12 aprovados                                                   |
+| pnpm test:outbound:validity:concurrency | 10 aprovados                                                   |
+| pnpm test:outbound:concurrency          | 13 aprovados                                                   |
+| pnpm test:intake:concurrency            | 7 aprovados                                                    |
+| Total nativo corrigido                  | **83 aprovados**                                               |
+
+As seis suítes foram executadas com seus scripts versionados, cada uma em banco local vazio próprio, via conexões TCP independentes no PostgreSQL 17.11. Os testes novos param RPCs antes de FK/auditoria ou durante UPDATE de conversa, não apenas entre RPC e COMMIT. pg_blocking_pids confirma bloqueios; teste de conversas distintas exige progresso do segundo worker antes de liberar a primeira RPC. Fixtures de alteração de identidade respeitam FKs e comprovam rejeição 40001 depois da espera no gate. O rollback da pausa remove estado/cancelamento/auditoria e libera o inbound; dispatch iniciado permanece preservado e os testes de retomada confirmam ausência de replay.
+
+Nenhum 40P01 ou timeout inesperado nas suítes corrigidas. Zero retry automático, zero aumento de timeouts (lock_timeout 5s e statement_timeout 10s no harness), zero chamadas externas. Os testes de aceitação usam somente wamids sintéticos locais. Triggers/barreiras existem apenas nos bancos de teste; nenhuma instrumentação foi adicionada às RPCs de produção.
+
+Regressão desta correção: pnpm test **648/648 em 30 arquivos**; pnpm lint, pnpm typecheck, pnpm build, pnpm format e pnpm format:check aprovados, todos com código de saída 0. O teste de upgrade compara grants existentes e agora verifica os dois helpers novos como privados, SECURITY DEFINER/search_path vazio. A aprovação local não substitui segunda auditoria nem autoriza aplicação remota.
+
 ## Atendimento humano por conversa — 03/12/2026, revisão local
 
 Branch phase-human-handoff-review, base 88be54b. Nova migration 016; 001–015 preservadas. Preview bloqueado. Sem Supabase remoto, deploy, Meta, alteração de credenciais ou tag.
