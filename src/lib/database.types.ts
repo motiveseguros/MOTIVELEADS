@@ -1,4 +1,9 @@
 import type {
+  ConversationAutomation,
+  AutomationEvent,
+  AutomationMode,
+} from "@/domain/whatsapp-automation";
+import type {
   TransportMode,
   JobStatus,
   TransportFailure,
@@ -46,6 +51,8 @@ type Fn<A, R> = { Args: A; Returns: R };
 export interface Database {
   public: {
     Tables: {
+      whatsapp_conversation_automation: Table<ConversationAutomation>;
+      whatsapp_automation_events: Table<AutomationEvent>;
       whatsapp_outbound_transport_config: Table<TransportConfig>;
       whatsapp_outbound_jobs: Table<OutboundJob>;
       whatsapp_outbound_events: Table<OutboundEvent>;
@@ -84,6 +91,14 @@ export interface Database {
       };
     };
     Functions: {
+      set_whatsapp_conversation_automation: Fn<
+        {
+          p_conversation_id: string;
+          p_mode: AutomationMode;
+          p_expected_revision: number;
+        },
+        ConversationAutomation
+      >;
       whatsapp_meta_target: Fn<
         { p_account_id: string; p_phone_number_id: string },
         boolean

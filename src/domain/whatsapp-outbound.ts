@@ -23,6 +23,7 @@ export interface TransportConfig {
   updated_at: string;
 }
 export type CancellationReason =
+  | "HUMAN_HANDOFF"
   | "PROMPT_SUPERSEDED"
   | "CONVERSATION_CONVERTED"
   | "CONVERSATION_CLOSED"
@@ -104,6 +105,7 @@ export const transportFailureLabels: Record<TransportFailure, string> = {
 };
 
 export const cancellationReasonLabels: Record<CancellationReason, string> = {
+  HUMAN_HANDOFF: "Automação pausada para atendimento humano",
   PROMPT_SUPERSEDED: "Substituído por resposta preparada mais recente",
   CONVERSATION_CONVERTED: "Conversa convertida em lead",
   CONVERSATION_CLOSED: "Conversa encerrada",

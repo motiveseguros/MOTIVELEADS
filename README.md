@@ -1,5 +1,25 @@
 # MOTIVE LEADS — Fase 03B2B2: entrega WhatsApp pendente
 
+## Pausa por conversa — revisão local, 03/12/2026
+
+Branch `phase-human-handoff-review`, baseada no commit integrado `88be54b`, com Preview bloqueado. A nova migration `202612020016_whatsapp_human_handoff.sql` implementa o primeiro incremento de atendimento humano; migrations 001–015 permanecem intactas. Não é implementação de coexistência com o WhatsApp Business do celular, nem habilitação de envio.
+
+No detalhe da conversa, somente ADMIN ativo pode **Pausar para atendimento humano** e **Retomar automação**. A Server Action usa a sessão autenticada e a RPC `set_whatsapp_conversation_automation(conversation_id, mode, expected_revision)`; o SQL deriva o autor de `auth.uid()`. AGENT não opera esse controle e não lê suas tabelas técnicas, mesmo quando responsável pelo lead.
+
+- Estado ausente equivale a AUTOMATION/revisão 0, preservando conversas anteriores sem backfill.
+- HUMAN preserva contatos, mensagens e dados coletados. Novos inbounds são persistidos, mas não avançam a coleta nem criam turnos, drafts ou jobs.
+- Pausar bloqueia a conversa e cancela atomicamente jobs QUEUED/PROCESSING sem dispatch, com motivo HUMAN_HANDOFF, auditoria e revogação do token. Tentativas cujo dispatch já começou são preservadas: uma pausa não desfaz um POST já autorizado.
+- Retomar exige conversa OPEN sem lead, coleta ACTIVE (ou ainda inexistente) e nenhuma tentativa PROCESSING/RECONCILIATION_REQUIRED. Incrementa a revisão e captura a fronteira dos drafts; nunca reaproveita perguntas antigas ou mensagens já recebidas durante a pausa.
+- Depois da retomada, o primeiro inbound inédito apenas prepara novamente a pergunta da etapa atual, sem consumir seu texto como resposta. O seguinte pode avançar. Duplicatas não consomem essa espera. Nenhuma mensagem é enviada pelo botão de retomada.
+- Revisão esperada protege abas desatualizadas; retry da mesma transição retorna o estado existente sem duplicar eventos. Alteração de estado, cancelamentos e auditoria são uma transação.
+- O modo da conversa não ativa LIVE nem altera os controles de provider/execução. A atribuição e a conversão manual permanecem separadas, somente ADMIN.
+
+As tabelas `whatsapp_conversation_automation` e `whatsapp_automation_events` têm SELECT autenticado restrito por RLS ao ADMIN e nenhum DML direto pelas roles de API. Funções internas continuam sem EXECUTE para essas roles. Auditoria guarda conversa, autor, ação, revisão, fronteira e horário. O painel mostra as cinco alterações mais recentes; não oferece edição do histórico.
+
+Concorrência local: `pnpm test:handoff:concurrency`, com `OUTBOUND_TEST_DATABASE_URL` explícita para banco PostgreSQL **local, vazio e isolado**, nome `motive_outbound_test_<sufixo>`. O harness recusa hosts remotos e não lê .env.local. Testes simulam evidência de provider no banco; não fazem chamadas Meta.
+
+Limites: não sincroniza mensagens enviadas pelo celular, não importa histórico, não suporta BSUID e não cria worker. Mensagens inéditas entregues depois de retomar seguem a ordem de processamento existente; não há reordenação retroativa por timestamp. Revisão de código, aplicação autorizada da 016 antes do novo painel e homologação Auth/PostgREST/UI continuam pendentes. Nada desta revisão foi publicado ou aplicado remotamente.
+
 Central interna de captação, gerenciamento e distribuição de leads da Motive Corretora.
 
 Implementação em Next.js App Router, TypeScript strict, Tailwind CSS 4, componentes shadcn/ui, Supabase PostgreSQL/Auth/RLS, ESLint e Git. A Fase 02C homologou o recebimento real do número de teste da Meta. A Fase 03A acrescenta conversão manual de conversa em lead. A Fase 03B1 homologou coleta determinística com criação automática de lead, sem envio, IA/LLM ou distribuição automática.

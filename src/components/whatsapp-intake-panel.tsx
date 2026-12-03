@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ConversationAutomation } from "@/domain/whatsapp-automation";
 import {
   intakeStepLabels,
   type IntakeSession,
@@ -10,11 +11,13 @@ export function WhatsAppIntakePanel({
   productName,
   draft,
   leadId,
+  automation = null,
 }: {
   session: IntakeSession;
   productName: string | null;
   draft: OutboundDraft | null;
   leadId: string | null;
+  automation?: ConversationAutomation | null;
 }) {
   const interrupted = !!leadId && session.status === "ACTIVE";
   const fields = [
@@ -63,19 +66,29 @@ export function WhatsAppIntakePanel({
             Ver lead criado →
           </Link>
         )}
-        {draft && !interrupted && session.status !== "CANCELLED" && (
-          <div className="mt-5 rounded-lg border border-input p-3">
-            <p className="text-sm font-semibold">
-              Resposta preparada · não enviada
-            </p>
-            <p className="whitespace-pre-wrap wrap-break-word text-sm mt-2">
-              {draft.text_body}
-            </p>
-            <p className="muted text-xs mt-3">
-              O envio automático está desativado nesta fase.
-            </p>
-          </div>
+        {automation?.mode === "HUMAN" && (
+          <p className="muted text-xs mt-4">
+            Coleta pausada para atendimento humano.
+          </p>
         )}
+        {draft &&
+          !interrupted &&
+          session.status !== "CANCELLED" &&
+          automation?.mode !== "HUMAN" &&
+          !automation?.resume_pending &&
+          (!automation || draft.sequence > automation.draft_boundary) && (
+            <div className="mt-5 rounded-lg border border-input p-3">
+              <p className="text-sm font-semibold">
+                Resposta preparada · não enviada
+              </p>
+              <p className="whitespace-pre-wrap wrap-break-word text-sm mt-2">
+                {draft.text_body}
+              </p>
+              <p className="muted text-xs mt-3">
+                O envio automático está desativado nesta fase.
+              </p>
+            </div>
+          )}
       </div>
     </section>
   );

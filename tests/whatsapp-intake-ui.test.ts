@@ -1,4 +1,11 @@
 import { outboundDetail } from "../src/lib/whatsapp/outbound-queries";
+import { automationDetail } from "../src/lib/whatsapp/automation-queries";
+vi.mock("../src/lib/whatsapp/automation-queries", () => ({
+  automationDetail: vi.fn(),
+}));
+vi.mock("../src/app/actions/whatsapp-automation", () => ({
+  setConversationAutomation: vi.fn(),
+}));
 vi.mock("../src/lib/whatsapp/outbound-queries", () => ({
   outboundDetail: vi.fn(async () => ({ config: null, job: null })),
 }));
@@ -173,6 +180,8 @@ describe("03B1: painel ADMIN e transporte desligado", () => {
     );
     expect(intakeDetail).not.toHaveBeenCalled();
     expect(outboundDetail).not.toHaveBeenCalled();
+    expect(automationDetail).not.toHaveBeenCalled();
+    expect(html).not.toContain("Controle da automação");
     expect(html).not.toContain("Transporte");
     expect(html).not.toContain("Coleta automática");
   });
@@ -213,3 +222,28 @@ describe("03B1: painel ADMIN e transporte desligado", () => {
     }
   });
 });
+
+it.each(["HUMAN", "pending", "boundary"] as const)(
+  "retains intake data but hides old draft during %s",
+  (mode) => {
+    const html = renderToStaticMarkup(
+      createElement(WhatsAppIntakePanel, {
+        session: { ...session, name: "Nome Preservado" },
+        productName: null,
+        draft,
+        leadId: null,
+        automation: {
+          conversation_id: id,
+          mode: mode === "HUMAN" ? "HUMAN" : "AUTOMATION",
+          revision: 2,
+          draft_boundary: mode === "boundary" ? draft.sequence : 0,
+          resume_pending: mode === "pending",
+          changed_by: id,
+          changed_at: time,
+        },
+      }),
+    );
+    expect(html).toContain("Nome Preservado");
+    expect(html).not.toContain("Resposta preparada");
+  },
+);

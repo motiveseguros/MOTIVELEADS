@@ -1,5 +1,24 @@
 # Verificação — MOTIVE LEADS
 
+## Atendimento humano por conversa — 03/12/2026, revisão local
+
+Branch phase-human-handoff-review, base 88be54b. Nova migration 016; 001–015 preservadas. Preview bloqueado. Sem Supabase remoto, deploy, Meta, alteração de credenciais ou tag.
+
+Cobertura adicionada: pausa e retomada ADMIN-only no SQL/Server Action, ator derivado da sessão, ausência de DML direto, RLS técnica inclusive após atribuição/transferência, ADMIN inativo, pausa antes de existir intake e em cada etapa, mensagens e dados preservados, cancelamento de job/token antes de begin, preservação de dispatch iniciado, bloqueio por reconciliação, fronteira sem replay, primeiro inbound pós-retomada somente reapresentando pergunta, duplicatas, revisão otimista, repetição e rollback de auditoria/enqueue. Upgrade 015→016 compara snapshots e grants e confirma ausência de backfill/ativação.
+
+Testes de UI usam renderização dos componentes e mocks explícitos de consulta/ação; confirmam controles ADMIN, ausência de consulta técnica para AGENT, ocultação de drafts antigos e preservação do escape do conteúdo externo. Não substituem login real, PostgREST ou homologação visual remota.
+
+PostgreSQL 17.11 local, com conexões independentes:
+
+- 13 cenários novos: pause × begin (ambas as ordens), pause × inbound, pause × conclusão automática, dois ADMINs/repetição/aba antiga, resume × inbound (ambas as ordens), claim antes/depois do lock de pausa, outra conversa progredindo e rollback da retomada.
+- 42 cenários anteriores reexecutados: 12 Meta/aceitação/callback, 10 validade/ordenação, 13 outbox/crash e 7 intake/conversão manual.
+- Total: 55 cenários aprovados. Os 13 de handoff terminam com zero OUTBOUND; cenários anteriores de aceitação inserem somente recibos sintéticos locais. Nenhum provider/rede Meta foi chamado.
+- Quando pause vence, token antigo recebe 40001 e dispatch permanece NULL. Quando begin vence, a tentativa permanece PROCESSING com marcador; retomar é recusado até resolução. Nenhum deadlock ou timeout inesperado observado.
+
+Resultados finais: pnpm lint, pnpm typecheck, pnpm build, pnpm format e pnpm format:check aprovados (exit 0). pnpm test: **648 testes aprovados em 30 arquivos**, exit 0; 58 casos adicionais sobre a base integrada de 590. git diff --check aprovado. O arquivo next-env.d.ts regenerado pelo build foi restaurado ao conteúdo original para evitar alteração incidental.
+
+O relatório [HUMAN_HANDOFF_REVIEW.md](HUMAN_HANDOFF_REVIEW.md) lista arquivos, contrato e limites. Aplicação remota da 016 e homologação Auth/PostgREST/UI permanecem pendentes, assim como coexistência e entrega real pelo número oficial.
+
 ## Revisão integrada — 02/12/2026
 
 Branch phase-03b2b2-integrated-review, base 8768013. Combina diagnóstico 015/resultado CLI explícito com Next.js e eslint-config-next 16.4.6, typescript-eslint 8.74.0, minimatch 11.0.10 e cross-spawn 7.1.2. Preview bloqueado. As duas revisões originais foram preservadas byte a byte; esta cópia usa apenas .env.example, sem credenciais.

@@ -1,5 +1,16 @@
 # Regras persistentes — MOTIVE LEADS
 
+## Atendimento humano por conversa — incremento local 016
+
+- Branch phase-human-handoff-review, Preview bloqueado. Preservar migrations 001–015; 016 é nova e local. Não publicar, aplicar remotamente, conectar número real, enviar ou alterar credenciais por consequência desta implementação.
+- ADMIN ativo opera set_whatsapp_conversation_automation pela sessão; require_admin no SQL e auth.uid como único autor. AGENT não opera nem lê estado/eventos técnicos, inclusive com lead atribuído. Sem DML direto das roles API.
+- Ausência de estado = AUTOMATION/revisão 0. HUMAN guarda inbounds sem executar intake. Não apagar ou reescrever dados coletados, leads, contatos, drafts ou mensagens.
+- Lock conversation → automation → jobs; nunca obter account depois da conversation. Cancelar apenas QUEUED/PROCESSING sem dispatch com HUMAN_HANDOFF; revogar token atomicamente e preservar attempts. Dispatch iniciado deve manter evidência e poder ser confirmado/reconciliado.
+- Retomar requer OPEN, sem lead, sessão ACTIVE ou inexistente e nenhuma tentativa PROCESSING/RECONCILIATION_REQUIRED. Usar expected_revision; retry da mesma transição não duplica auditoria.
+- Retomada captura fronteira de drafts. Nenhum replay de draft ou inbound da pausa. O próximo inbound inédito apenas reapresenta a pergunta atual; duplicata não consome resume_pending. Preservar transação inteira se enqueue/auditoria falhar.
+- Este controle não ativa transporte, não é coexistência, não sincroniza celular e não autoriza envio. Manter restrições do executor e os três controles de transporte.
+- Validar concorrência em PostgreSQL local isolado (test:handoff:concurrency), além de upgrade 015→016, negações de autorização/RLS, rollback e regressões.
+
 ## Escopo
 
 Fases 01, 02A, 02B e 02C homologadas pelo usuário. Meta inbound homologada somente com número de teste. Fase 03A homologada em staging. Fase 03B1 homologada em staging em 12/11/2026: migration 011 remota, coleta determinística sem transporte, criando lead NEW sem responsável. Preservar distribuição manual, RLS e ingestão. Sem número oficial, envio real ou IA/LLM.

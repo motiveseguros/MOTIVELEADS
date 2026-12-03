@@ -1,6 +1,16 @@
 vi.mock("../src/lib/whatsapp/outbound-queries", () => ({
   outboundDetail: vi.fn(async () => ({ config: null, job: null })),
 }));
+vi.mock("../src/lib/whatsapp/automation-queries", () => ({
+  automationDetail: vi.fn(async () => ({
+    state: null,
+    events: [],
+    pendingDispatch: false,
+  })),
+}));
+vi.mock("../src/app/actions/whatsapp-automation", () => ({
+  setConversationAutomation: vi.fn(),
+}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

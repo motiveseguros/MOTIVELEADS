@@ -1,4 +1,6 @@
 import { outboundDetail } from "@/lib/whatsapp/outbound-queries";
+import { automationDetail } from "@/lib/whatsapp/automation-queries";
+import { WhatsAppAutomationPanel } from "@/components/whatsapp-automation-panel";
 import { WhatsAppOutboundPanel } from "@/components/whatsapp-outbound-panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,13 +28,14 @@ export default async function ConversationDetail({
   const detail = await conversationDetail(id, page);
   if (!detail) notFound();
   const { conversation, contact, messages, total } = detail;
-  const [intake, outbound] =
+  const [intake, outbound, automation] =
     actor.profile.role === "ADMIN"
       ? await Promise.all([
           intakeDetail(id),
           outboundDetail(id, conversation.whatsapp_account_id),
+          automationDetail(id),
         ])
-      : [null, null];
+      : [null, null, null];
   return (
     <>
       <PageHeader
@@ -104,9 +107,22 @@ export default async function ConversationDetail({
           <Pagination page={page} total={total} base={"/conversations/" + id} />
         </section>
         <aside className="space-y-6">
+          {automation && (
+            <WhatsAppAutomationPanel
+              {...automation}
+              conversationId={id}
+              open={conversation.status === "OPEN"}
+              hasLead={!!conversation.lead_id}
+              intakeActive={!intake || intake.session.status === "ACTIVE"}
+            />
+          )}
           {outbound && <WhatsAppOutboundPanel {...outbound} />}
           {intake && (
-            <WhatsAppIntakePanel {...intake} leadId={conversation.lead_id} />
+            <WhatsAppIntakePanel
+              {...intake}
+              leadId={conversation.lead_id}
+              automation={automation?.state ?? null}
+            />
           )}
           <section className="panel">
             <div className="panel-heading">

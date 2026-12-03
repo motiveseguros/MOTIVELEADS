@@ -1,6 +1,16 @@
 vi.mock("../src/lib/whatsapp/outbound-queries", () => ({
   outboundDetail: vi.fn(async () => ({ config: null, job: null })),
 }));
+vi.mock("../src/lib/whatsapp/automation-queries", () => ({
+  automationDetail: vi.fn(async () => ({
+    state: null,
+    events: [],
+    pendingDispatch: false,
+  })),
+}));
+vi.mock("../src/app/actions/whatsapp-automation", () => ({
+  setConversationAutomation: vi.fn(),
+}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { randomUUID } from "node:crypto";
@@ -120,8 +130,12 @@ describe("conversas: renderização de leitura", () => {
     );
     expect(html).toContain("Ainda não convertido em lead");
     expect(html).toContain("&lt;script&gt;");
-    expect(html).not.toContain("<script>");
-    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<script>alert");
+    expect(html).toContain("Controle da automação");
+    expect(html).toContain("Pausar para atendimento humano");
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain('name="text_body"');
+    expect(html).not.toContain("Enviar mensagem");
   });
   it("detalhe mostra vínculo existente com lead", async () => {
     const leadId = randomUUID();
