@@ -71,7 +71,7 @@ try {
     );
     const current = (await states())[0];
     if (first === "pause") {
-      assert.equal(result.code, "40001");
+      assert.equal(result.code, "PT409");
       assert.equal(current.status, "CANCELLED");
       assert.equal(current.claim_token, null);
       assert.equal(current.dispatch_started_at, null);
@@ -139,7 +139,7 @@ try {
     await change(db, cid, "AUTOMATION", 1);
     await assert.rejects(
       change(db, cid, "HUMAN", 0),
-      (e) => e.code === "40001",
+      (e) => e.code === "PT409",
     );
     await record("simultaneous-admin-idempotence-and-stale-tab");
   }
@@ -200,7 +200,7 @@ try {
       () => change(b, cid),
     );
     assert.equal(result.code, undefined);
-    await assert.rejects(begin(db, claimed), (e) => e.code === "40001");
+    await assert.rejects(begin(db, claimed), (e) => e.code === "PT409");
     await record("claim-before-pause-revokes-token");
   }
   {

@@ -1,5 +1,14 @@
 # Regras persistentes — MOTIVE LEADS
 
+## Conflito de revisão do handoff — correção local 017
+
+- A 016 já foi aplicada; preservar migrations 001–016 integralmente. Branch `phase-human-handoff-conflict-review`, sem publicação ou aplicação remota automática.
+- Revisão de negócio obsoleta em `set_whatsapp_conversation_automation` retorna `PT409` / HTTP 409. Não usar `40001` para essa rejeição: PostgREST 14.18 pode entrar em retry de transação. Não mascarar conflito com retry, timeout maior ou sucesso aparente.
+- Escopo ampliado autorizado localmente em 06/12: a 017 substitui oito funções, trocando somente 13 códigos de rejeição explícita da aplicação por PT409 (revisão, identidade e fencing/dispatch). Preservar identidade/ACL, ADMIN, locks, idempotência, atomicidade e auditoria. A ação trata PT409 e mantém compatibilidade de apresentação com 40001 legado, sem repetir a chamada.
+- Testar upgrade 016→017 e HTTP real local com `pnpm test:handoff:http`, `POSTGREST_TEST_BINARY` oficial e `OUTBOUND_TEST_DATABASE_URL` exclusivamente loopback/banco isolado. JWTs sintéticos locais não comprovam Supabase Auth remoto.
+- Não capturar/substituir falhas 40001 genuínas emitidas pelo PostgreSQL. A comparação de upgrade deve comprovar que somente os 13 raises explícitos foram alterados, sem mudança dos predicados. HTTP local deve testar token inválido/revogado, lease expirado, begin repetido e persistência incompatível de resultados, uma execução SQL por requisição e preservação dos registros. Não habilitar outbound por consequência desta correção.
+- O harness remoto interrompido continua bloqueado até correção revisada, aplicada com autorização própria e homologada. Sem tag do handoff enquanto a homologação Auth/PostgREST estiver pendente.
+
 ## Atendimento humano por conversa — incremento local 016
 
 - Branch phase-human-handoff-review, Preview bloqueado. Preservar migrations 001–015; 016 é nova e local. Não publicar, aplicar remotamente, conectar número real, enviar ou alterar credenciais por consequência desta implementação.

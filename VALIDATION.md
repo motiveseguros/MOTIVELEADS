@@ -1,5 +1,67 @@
 # Verificação — MOTIVE LEADS
 
+## Auditoria integral 017 — 06/12/2026
+
+Relatório: [AUDIT_MIGRATION017.md](AUDIT_MIGRATION017.md). SQL auditado SHA-256 `5880899ae71bb5e4c310f519818349559f6fc6e2fdc9cc3941f8ec5b7d50890a`. Comparação byte a byte das migrations 001–016 com 775a85c aprovada. Upgrade nativo local 016→017 preservou dados, ACLs, proprietários, OIDs, relações, constraints, policies e triggers; somente 13 códigos em oito corpos mudaram. Dois cenários TCP adicionais de mudança de identidade durante espera de begin responderam PT409, preservando auditoria e dispatch. Exit 0.
+
+Os 650 testes e 114 cenários nativos da implementação abaixo não foram repetidos integralmente nesta auditoria; o SQL permaneceu idêntico. Foram acrescentadas as provas de auditoria descritas acima, sem alteração do código ou banco remoto. Formatação documental e git diff --check aprovados. Não há autorização implícita de aplicação, transporte ou envio.
+
+## 017 ampliada — conflitos de revisão, identidade e dispatch, 06/12/2026
+
+Validação local concluída nesta revisão ampliada. O escopo contém 13 substituições explícitas 40001→PT409 em oito funções, mantendo todo o restante dos corpos/ACLs e migrations 001–016. Não há captura de erros reais do motor PostgreSQL. Catálogo efetivo após 001→017 confirmou zero raises explícitos 40001 nas funções da aplicação.
+
+HTTP nativo local já aprovado: **31 cenários** no PostgREST 14.18 / PostgreSQL 17.11. Token inválido/revogado, lease expirado, begin repetido e confirmação/falha incompatível respondem 409/PT409 com uma entrada SQL, snapshots inalterados e nenhum backend preso. Foram negadas as cinco RPCs técnicas para anon/ADMIN/AGENT. Zero OUTBOUND e zero provider nesta suíte. A recuperação após lease vencido preserva dispatch e exige reconciliação.
+
+| Validação                          | Resultado desta ampliação            |
+| ---------------------------------- | ------------------------------------ |
+| pnpm lint                          | Exit 0                               |
+| pnpm typecheck                     | Exit 0                               |
+| pnpm test                          | Exit 0; **650 testes / 31 arquivos** |
+| pnpm build                         | Exit 0; Next.js 16.4.6               |
+| pnpm format                        | Exit 0                               |
+| pnpm format:check                  | Exit 0                               |
+| test:handoff:http                  | **31 cenários**                      |
+| test:handoff:locks                 | 28 cenários                          |
+| test:handoff:concurrency           | 13 cenários                          |
+| test:outbound:meta:concurrency     | 12 cenários                          |
+| test:outbound:validity:concurrency | 10 cenários                          |
+| test:outbound:concurrency          | 13 cenários                          |
+| test:intake:concurrency            | 7 cenários                           |
+| Total PostgreSQL nativo            | **114 cenários aprovados**           |
+
+O upgrade confirmou exatamente oito corpos de funções alterados apenas nos códigos de erro, todos os registros preservados e ACLs/OIDs/SECURITY DEFINER/search_path iguais. As seis suítes nativas anteriores foram reexecutadas após ampliar a 017; as barreiras de identidade agora exigem PT409. Não houve 40P01 inesperado, perda de auditoria, provider real ou retry da aplicação. Resultados FAKE/META nos testes nativos são fixtures sintéticas locais; não comprovam entrega.
+
+Não houve commit, push, dry-run, db push, deploy, tag, leitura/alteração de credenciais, mudança de transporte remoto ou chamada Meta. Nenhum teste remoto executado. As seções abaixo preservam resultados das versões anteriores.
+
+## Conflito de revisão / 017 — revisão local, 06/12/2026
+
+Branch `phase-human-handoff-conflict-review`, base 775a85c. Migration 016 aplicada anteriormente; a 017 é somente local. Nenhum comando remoto ou envio nesta validação.
+
+Correção: somente revisão obsoleta da RPC de handoff usa PT409/HTTP 409 em vez de 40001. Testes de upgrade comparam todos os dados e funções/ACLs, incluindo OID e SECURITY DEFINER/search_path. Demais 40001 estão inventariados separadamente em HUMAN_HANDOFF_REVIEW.md; não considerar outbound liberado.
+
+O teste HTTP usou PostgREST oficial **14.18**, PostgreSQL **17.11** local e JWTs sintéticos. Não equivale a nova homologação Auth/PostgREST no Supabase remoto.
+
+| Validação local                    | Resultado                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| pnpm lint                          | Exit 0                                                                         |
+| pnpm typecheck                     | Exit 0                                                                         |
+| pnpm test                          | Exit 0; **650 testes / 31 arquivos**                                           |
+| pnpm build                         | Exit 0; Next.js 16.4.6                                                         |
+| test:handoff:http                  | **7 cenários**; 409/PT409, uma entrada SQL, nenhum backend ativo após conflito |
+| test:handoff:locks                 | 28 cenários                                                                    |
+| test:handoff:concurrency           | 13 cenários                                                                    |
+| test:outbound:meta:concurrency     | 12 cenários                                                                    |
+| test:outbound:validity:concurrency | 10 cenários                                                                    |
+| test:outbound:concurrency          | 13 cenários                                                                    |
+| test:intake:concurrency            | 7 cenários                                                                     |
+| Total PostgreSQL nativo            | **90 cenários aprovados**                                                      |
+
+Cada suíte nativa executou em banco local vazio próprio, com conexões TCP. A suíte HTTP foi repetida isoladamente após remover consultas concorrentes no mesmo cliente de snapshot; também passou. Sem retry de RPC, timeout ampliado ou chamada externa. Upgrade 016→017 preservou todos os registros e definições/ACLs/OIDs exceto o código de erro esperado. As 83 regressões nativas anteriores continuam aprovadas.
+
+Formatação final: pnpm format e pnpm format:check concluídos com exit 0. Migrations 001–016 sem alterações no Git. Sem commit, push, migration remota, deploy, tag, alteração de credenciais/transporte ou execução Meta nesta rodada. O harness Auth remoto continua bloqueado; nova homologação real depende de revisão/aplicação autorizada.
+
+Auditoria complementar de 06/12: catálogo local após 001→017 confirmou 12 raises 40001 em 7 funções, com ACLs técnicas preservadas. A contagem por função foi corrigida: accept_meta tem 2, fail_meta tem 1. O achado residual é P1 para liberação do outbound, pois token revogado/expirado pode ser um conflito permanente em fluxo normal. Nenhuma dessas RPCs foi reproduzida via HTTP remoto; não declarar esse risco resolvido pela 017 atual. Matriz de exposição, evidência e escopo recomendado em HUMAN_HANDOFF_REVIEW.md. Nesta continuação houve apenas auditoria local e atualização documental; os 650 testes e 90 cenários acima são os resultados da implementação já validada, não uma nova execução.
+
 ## P1 de handoff — segunda revisão, 03/12/2026
 
 Correção sobre d086664, somente phase-human-handoff-review. SQL concentrado na 016 ainda não aplicada; 001–015 byte a byte preservadas no diff. Sem db push, dry-run, main, tag, deploy, transporte remoto ou Meta.

@@ -33,7 +33,7 @@ export async function setConversationAutomation(
   if (error)
     return {
       error:
-        error.code === "40001"
+        error.code === "PT409" || error.code === "40001"
           ? "A automação foi alterada por outra operação. Atualize a página."
           : "Não foi possível alterar a automação. Verifique se a conversa está aberta, sem lead ou envio pendente para retomar.",
     };

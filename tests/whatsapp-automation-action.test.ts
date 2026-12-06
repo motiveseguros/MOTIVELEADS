@@ -67,7 +67,7 @@ it.each(["conversation_id", "mode"])(
     expect(mocks.rpc).not.toHaveBeenCalled();
   },
 );
-it.each(["40001", "22023", "42501", "XX000"])(
+it.each(["PT409", "40001", "22023", "42501", "XX000"])(
   "sanitizes %s and does not revalidate on failure",
   async (code) => {
     mocks.rpc.mockResolvedValue({
@@ -77,7 +77,9 @@ it.each(["40001", "22023", "42501", "XX000"])(
     const r = await setConversationAutomation({}, form());
     expect(r).toHaveProperty("error");
     expect(r.error).not.toContain("private");
-    if (code === "40001") expect(r.error).toContain("outra operação");
+    if (code === "PT409" || code === "40001")
+      expect(r.error).toContain("outra operação");
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   },
 );

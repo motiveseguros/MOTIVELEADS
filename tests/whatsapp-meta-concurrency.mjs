@@ -78,7 +78,7 @@ try {
     await b.query("begin");
     const op = await pending(begin(b, j));
     await a.query("commit");
-    assert.equal((await op.observed).code, "40001");
+    assert.equal((await op.observed).code, "PT409");
     await b.query("rollback");
     assert.equal(
       (
@@ -115,7 +115,7 @@ try {
     await b.query("begin");
     const op = await pending(begin(b, j));
     await a.query("commit");
-    assert.equal((await op.observed).code, "40001");
+    assert.equal((await op.observed).code, "PT409");
     await b.query("rollback");
     assert.equal(await count(), 0);
     record("inbound-supersede-fences-begin");

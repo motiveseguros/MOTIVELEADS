@@ -1,5 +1,15 @@
 # MOTIVE LEADS — Fase 03B2B2: entrega WhatsApp pendente
 
+## Conflito de revisão do handoff — correção local, 06/12/2026
+
+A 016 e o código 775a85c foram publicados anteriormente. A homologação Auth/PostgREST encontrou um bloqueador no teste de revisão obsoleta: `40001` pode provocar retries de transação no PostgREST 14.18. A **017, somente local**, cobre os 13 conflitos explícitos de revisão, identidade e claim/dispatch em oito funções. Todos passam a PT409/HTTP 409, sem alterar condições, locks, grants ou evidência. Erros genuínos de serialização do PostgreSQL não são capturados. A interface apresenta o conflito sem repetir a chamada. Migrations 001–016 permanecem intactas.
+
+Branch `phase-human-handoff-conflict-review`, Preview bloqueado, sem commit/push/deploy ou aplicação remota nesta correção. O teste remoto interrompido permanece bloqueado. O inventário dos erros e a correção estão em [HUMAN_HANDOFF_REVIEW.md](HUMAN_HANDOFF_REVIEW.md); esta correção não libera transporte nem encerra a homologação.
+
+Novo teste `pnpm test:handoff:http`: configure `OUTBOUND_TEST_DATABASE_URL` para PostgreSQL local vazio e isolado, com porta explícita e nome `motive_outbound_test_<sufixo>`, e `POSTGREST_TEST_BINARY` para um executável oficial local. No Windows, disponibilize as DLLs exigidas pelo executável no PATH do processo de teste. O harness recusa destino remoto, não carrega `.env.local` e usa somente JWTs sintéticos. Os 31 cenários HTTP locais verificam 409/PT409, uma única entrada na RPC, rollback, idempotência, fencing, reconciliação e negações ADMIN/AGENT/anon/service_role; não substituem homologação Supabase Auth real.
+
+Resultados e comandos desta revisão em [VALIDATION.md](VALIDATION.md). As seções abaixo registram o histórico da implementação.
+
 ## Pausa por conversa — revisão local, 03/12/2026
 
 Branch `phase-human-handoff-review`, baseada no commit integrado `88be54b`, com Preview bloqueado. A nova migration `202612020016_whatsapp_human_handoff.sql` implementa o primeiro incremento de atendimento humano; migrations 001–015 permanecem intactas. Não é implementação de coexistência com o WhatsApp Business do celular, nem habilitação de envio.

@@ -71,7 +71,7 @@ try {
     await b.query(result.code ? "rollback" : "commit");
     const jobs = await state();
     if (first === "inbound") {
-      assert.equal(result.code, "40001");
+      assert.equal(result.code, "PT409");
       assert.equal(jobs[0].cancellation_reason, "PROMPT_SUPERSEDED");
       assert.equal((await claim(db)).id, jobs[1].id);
     } else {
@@ -105,7 +105,7 @@ try {
       await b.query(result.code ? "rollback" : "commit");
       const jobs = await state();
       if (first === "change") {
-        assert.equal(result.code, "40001");
+        assert.equal(result.code, "PT409");
         assert.equal(jobs[0].status, "CANCELLED");
         assert.equal(jobs[0].dispatch_started_at, null);
       } else {
@@ -139,7 +139,7 @@ try {
     assert.equal(jobs[0].status, "CANCELLED");
     if (first === "draft") assert.equal(result.value.id, jobs[1].id);
     else {
-      await assert.rejects(begin(db, old), (e) => e.code === "40001");
+      await assert.rejects(begin(db, old), (e) => e.code === "PT409");
       assert.equal((await claim(db)).id, jobs[1].id);
     }
     await record(first + "-wins-draft-claim", { lockObserved: true });

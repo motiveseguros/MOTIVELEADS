@@ -207,7 +207,7 @@ it("claimed token is revoked before begin, attempts preserved", async () => {
     attempts: 1,
     dispatch_started_at: null,
   });
-  await expect(begin(old)).rejects.toMatchObject({ code: "40001" });
+  await expect(begin(old)).rejects.toMatchObject({ code: "PT409" });
   expect(await count("messages where direction='OUTBOUND'")).toBe(0);
 });
 it("HUMAN stores inbound and duplicate but creates no turn/draft/job or lead", async () => {
@@ -300,10 +300,10 @@ it("idempotent double click creates one event per transition; stale cycle is ref
   expect(await change()).toEqual(paused);
   const resumed = await change("AUTOMATION", 1);
   expect(await change("AUTOMATION", 1)).toEqual(resumed);
-  await expect(change("HUMAN", 0)).rejects.toMatchObject({ code: "40001" });
+  await expect(change("HUMAN", 0)).rejects.toMatchObject({ code: "PT409" });
   await change("HUMAN", 2);
   await expect(change("AUTOMATION", 1)).rejects.toMatchObject({
-    code: "40001",
+    code: "PT409",
   });
   expect(await count("whatsapp_automation_events")).toBe(3);
 });

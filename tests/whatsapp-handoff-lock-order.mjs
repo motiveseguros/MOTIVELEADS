@@ -518,7 +518,7 @@ try {
         [other, j.id],
       );
     await db.query("commit");
-    assert.equal((await pending).error?.code, "40001");
+    assert.equal((await pending).error?.code, "PT409");
     assert.equal(await audit("CANCELLED"), 0);
     assert.equal(
       (await db.query("select count(*)::int n from whatsapp_automation_events"))
