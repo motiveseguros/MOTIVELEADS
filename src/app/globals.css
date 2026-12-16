@@ -737,7 +737,88 @@ textarea {
     font-size: 16px;
   }
 }
+.reminders {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 20px;
+}
+.reminders a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 15px 8px;
+  font-size: 13px;
+  border: 1px solid #edf0f2;
+}
+.reminders strong {
+  font-size: 18px;
+}
+.reminders a[aria-current],
+.reminders a:hover {
+  background: #fdf2ec;
+  color: #903b1f;
+}
+.agenda-item {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 145px minmax(0, 1fr) auto;
+  gap: 20px;
+  padding: 20px 24px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #edf0f2;
+}
+.agenda-item:hover {
+  background: #fafbfc;
+}
+.return-tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: #244f66;
+  background: #edf4f8;
+}
+.return-tag.OVERDUE {
+  background: #ffebe7;
+  color: #982f1b;
+}
+.return-tag.TODAY {
+  background: #ecf7f0;
+  color: #155e3c;
+}
+.return-form {
+  border-top: 1px solid #e1e7eb;
+}
+.return-form summary {
+  cursor: pointer;
+  padding: 14px 0;
+  color: #9f4122;
+  font-size: 14px;
+  font-weight: 600;
+}
+.return-form form {
+  padding-bottom: 18px;
+}
+#retornos {
+  scroll-margin-top: 16px;
+}
+#retornos input {
+  min-width: 0;
+  max-width: 100%;
+}
 @media (max-width: 600px) {
+  .reminders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agenda-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 18px;
+  }
   .main {
     padding: 24px 16px;
   }

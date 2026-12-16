@@ -1,3 +1,4 @@
+import type { Appointment, Followup, Activity } from "@/domain/agenda";
 import type {
   ConversationAutomation,
   AutomationEvent,
@@ -78,9 +79,11 @@ export interface Database {
       products: Table<Product>;
       employee_products: Table<EmployeeProduct>;
       leads: Table<Lead>;
+      lead_followups: Table<Followup>;
       lead_events: Table<LeadEvent>;
     };
     Views: {
+      followup_agenda: { Row: Appointment; Relationships: [] };
       message_timeline: {
         Row: { [K in keyof Message]: Message[K] } & { timeline_at: string };
         Relationships: [];
@@ -91,6 +94,18 @@ export interface Database {
       };
     };
     Functions: {
+      record_lead_activity: Fn<
+        {
+          p_lead_id: string;
+          p_request_id: string;
+          p_action: Activity;
+          p_note: string;
+          p_due_local: string | null;
+          p_followup_id: string | null;
+          p_expected_revision: number | null;
+        },
+        undefined
+      >;
       set_whatsapp_conversation_automation: Fn<
         {
           p_conversation_id: string;

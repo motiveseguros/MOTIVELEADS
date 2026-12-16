@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  CalendarDays,
   Inbox,
   ListFilter,
   Users,
@@ -12,6 +13,7 @@ import {
 import type { Role } from "@/domain/types";
 const items = [
   { href: "/", title: "Dashboard", icon: LayoutDashboard },
+  { href: "/agenda", title: "Agenda", icon: CalendarDays },
   { href: "/leads/new", title: "Novos Leads", icon: Inbox },
   { href: "/leads", title: "Todos os Leads", icon: ListFilter },
   { href: "/conversations", title: "Conversas", icon: MessageSquare },

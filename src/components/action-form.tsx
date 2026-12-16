@@ -45,10 +45,12 @@ export function ActionForm({
   preserveValues?: boolean;
 }) {
   // Keep one identity and the typed fields across failed submissions.
-  const [operation] = useState(requestId);
-  const [state, formAction] = useActionState(action, {});
+  const [initialId] = useState(requestId);
+  const [state, formAction] = useActionState<ActionState, FormData>(action, {});
+  const operation = state.nextRequestId ?? initialId;
   return (
     <form
+      key={operation}
       action={formAction}
       onReset={
         operation || preserveValues

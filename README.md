@@ -1,4 +1,14 @@
-# MOTIVE LEADS — CORE-03 local
+# MOTIVE LEADS — CORE-04 local
+
+## Agenda, lembretes e retornos
+
+Abra um lead e use **Contatos e retornos**. Registre uma interação sem alterar a etapa comercial ou agende o próximo contato com data, hora de Brasília e objetivo. Cada lead aberto admite um retorno pendente por vez. É possível reagendar ou concluir com o resultado do contato. Cancelar exige motivo. A conclusão permite agendar um novo contato. Resolva a pendência antes de fechar uma venda ou perda. Os registros permanecem no histórico.
+
+ADMIN acompanha toda a agenda, inclusive oportunidades ainda sem responsável. AGENT atua somente na carteira atual. Ao transferir o lead, o retorno acompanha a nova atribuição e conserva autor e prazo. Conflito de revisão exige recarregar a ficha. Em resposta incerta, confira a agenda e o histórico antes de começar outra operação.
+
+O painel e a agenda consultam os lembretes ao abrir, ao voltar à aba e a cada minuto com a aba visível. Atrasados inclui prazos vencidos até o instante da consulta. Hoje cobre o restante do dia e Próximos começa amanhã, no fuso America/Sao_Paulo. A agenda abre a ficha no respectivo retorno. Não há alertas com o aplicativo fechado, confirmação de leitura, worker ou envio externo.
+
+A migration 021 existe somente na linha local do CRM. Requer as versões anteriores do CORE e PostgreSQL com views security_invoker. Nenhum serviço de mensageria é exigido.
 
 ## Correção da ficha e histórico comercial
 

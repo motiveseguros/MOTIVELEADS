@@ -322,6 +322,274 @@ describe("CORE-03 · edição administrativa", () => {
     },
   );
 });
+describe("CORE-04 · agenda comercial", () => {
+  const rpc = "select public.record_lead_activity($1,$2,$3,$4,$5,$6,$7)";
+  const future = "2099-01-15T10:30";
+  const schedule = (id: string, key = randomUUID()) => [
+    id,
+    key,
+    "SCHEDULE",
+    "Rever proposta",
+    future,
+    null,
+    null,
+  ];
+  const agenda = "select * from public.followup_agenda where lead_id=$1";
+  const get = async (id: string) =>
+    (
+      await admin<{
+        id: string;
+        revision: number;
+        bucket: string;
+        purpose: string;
+        due_at: Date;
+      }>(agenda, [id])
+    ).rows[0];
+  const audit = async (id: string) =>
+    (
+      await admin(
+        "select action, actor_id from public.lead_events where lead_id=$1 order by created_at,id",
+        [id],
+      )
+    ).rows;
+  it("ADMIN agenda em Brasília, repete sem duplicar e corrige o prazo", async () => {
+    const id = await createLead(),
+      args = schedule(id);
+    await admin(rpc, args);
+    await admin(rpc, args);
+    const first = await get(id);
+    expect(first).toMatchObject({
+      revision: 0,
+      bucket: "UPCOMING",
+      due_at: new Date("2099-01-15T13:30:00Z"),
+    });
+    await expect(admin(rpc, schedule(id))).rejects.toMatchObject({
+      code: "PT409",
+    });
+    await expect(
+      admin(rpc, [id, args[1], "INTERACTION", "Divergente", null, null, null]),
+    ).rejects.toMatchObject({ code: "PT409" });
+    const move = [
+      id,
+      randomUUID(),
+      "RESCHEDULE",
+      "Retomar negociação",
+      "2099-01-16T11:00",
+      first.id,
+      0,
+    ];
+    await admin(rpc, move);
+    await admin(rpc, move);
+    expect(await get(id)).toMatchObject({
+      revision: 1,
+      purpose: "Retomar negociação",
+    });
+    await expect(
+      admin(rpc, [
+        id,
+        randomUUID(),
+        "COMPLETE",
+        "Desatualizado",
+        null,
+        first.id,
+        0,
+      ]),
+    ).rejects.toMatchObject({ code: "PT409" });
+    const cancel = [
+      id,
+      randomUUID(),
+      "CANCEL",
+      "Sem interesse",
+      null,
+      first.id,
+      1,
+    ];
+    await admin(rpc, cancel);
+    await admin(rpc, cancel);
+    expect(await get(id)).toBeUndefined();
+    expect(await audit(id)).toHaveLength(4);
+    expect(
+      (
+        await admin(
+          "select status, resolved_by from public.lead_followups where id=$1",
+          [first.id],
+        )
+      ).rows,
+    ).toEqual([{ status: "CANCELLED", resolved_by: adminId }]);
+    await admin(rpc, schedule(id));
+    expect((await get(id)).id).not.toEqual(first.id);
+    await admin(rpc, args);
+    expect(await audit(id)).toHaveLength(5);
+  });
+  it("transfere visibilidade e atuação, preserva autoria e histórico", async () => {
+    const id = await createLead();
+    await assign(id);
+    const args = schedule(id);
+    await agent(rpc, args);
+    const item = await get(id);
+    const finish = [
+      id,
+      randomUUID(),
+      "COMPLETE",
+      "Apresentação feita",
+      null,
+      item.id,
+      0,
+    ];
+    expect((await asUser(otherId, agenda, [id])).rows).toHaveLength(0);
+    await expect(asUser(otherId, rpc, finish)).rejects.toMatchObject({
+      code: "42501",
+    });
+    await assign(id, otherEmployee, agentEmployee);
+    expect((await agent(agenda, [id])).rows).toHaveLength(0);
+    expect(
+      (
+        await agent("select * from public.lead_followups where id=$1", [
+          item.id,
+        ])
+      ).rows,
+    ).toHaveLength(0);
+    await expect(agent(rpc, args)).rejects.toMatchObject({ code: "42501" });
+    await expect(agent(rpc, finish)).rejects.toMatchObject({ code: "42501" });
+    expect((await asUser(otherId, agenda, [id])).rows).toHaveLength(1);
+    await asUser(otherId, rpc, finish);
+    await asUser(otherId, rpc, finish);
+    expect(await get(id)).toBeUndefined();
+    expect(
+      (
+        await admin(
+          "select created_by,resolved_by,status from public.lead_followups where id=$1",
+          [item.id],
+        )
+      ).rows,
+    ).toEqual([
+      { created_by: agentId, resolved_by: otherId, status: "COMPLETED" },
+    ]);
+    expect(await audit(id)).toContainEqual({
+      action: "COMPLETE",
+      actor_id: otherId,
+    });
+  });
+  it("registra interação sem consumir compromisso e protege lead encerrado", async () => {
+    const id = await createLead();
+    await assign(id);
+    await agent("select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')", [
+      id,
+    ]);
+    await agent(rpc, schedule(id));
+    const item = await get(id);
+    const note = [
+      id,
+      randomUUID(),
+      "INTERACTION",
+      "Contato inicial",
+      null,
+      null,
+      null,
+    ];
+    await agent(rpc, note);
+    await agent(rpc, note);
+    expect(await get(id)).toEqual(item);
+    const close =
+      "select public.transition_lead($1,'CLOSED_LOST','IN_PROGRESS')";
+    await expect(agent(close, [id])).rejects.toThrow("retorno pendente");
+    await agent(rpc, [
+      id,
+      randomUUID(),
+      "COMPLETE",
+      "Sem resposta",
+      null,
+      item.id,
+      0,
+    ]);
+    await agent(close, [id]);
+    await expect(admin(rpc, schedule(id))).rejects.toThrow("encerrado");
+    expect(await audit(id)).toHaveLength(7);
+  });
+  it.each([
+    "2026-02-30T12:00",
+    "2000-01-01T08:00",
+    "2099-01-01T24:00",
+    "2099-02-01T13:00Z",
+    null,
+  ])("recusa data %s", async (due) => {
+    const id = await createLead();
+    await expect(
+      admin(rpc, [id, randomUUID(), "SCHEDULE", "Contato", due, null, null]),
+    ).rejects.toThrow();
+    expect(await get(id)).toBeUndefined();
+  });
+  it("separa atrasados, hoje e próximos pelo dia de Brasília", async () => {
+    const id = await createLead();
+    await admin(rpc, schedule(id));
+    await db.query(
+      "update public.lead_followups set due_at=now()-interval '1 minute' where lead_id=$1",
+      [id],
+    );
+    expect((await get(id)).bucket).toBe("OVERDUE");
+    await db.query(
+      "update public.lead_followups set due_at=((now() at time zone 'America/Sao_Paulo')::date+1-interval '1 microsecond') at time zone 'America/Sao_Paulo' where lead_id=$1",
+      [id],
+    );
+    expect((await get(id)).bucket).toBe("TODAY");
+    await db.query(
+      "update public.lead_followups set due_at=((now() at time zone 'America/Sao_Paulo')::date+1)::timestamp at time zone 'America/Sao_Paulo' where lead_id=$1",
+      [id],
+    );
+    expect((await get(id)).bucket).toBe("UPCOMING");
+  });
+  it("sem escrita direta, papel técnico ou acesso de inativo", async () => {
+    const id = await createLead();
+    await assign(id);
+    await admin(rpc, schedule(id));
+    await expect(
+      admin("delete from public.lead_followups where lead_id=$1", [id]),
+    ).rejects.toMatchObject({ code: "42501" });
+    for (const role of ["anon", "service_role"]) {
+      expect(
+        (
+          await db.query(
+            "select has_function_privilege($1,'public.record_lead_activity(uuid,uuid,text,text,text,uuid,integer)','EXECUTE') rpc,has_table_privilege($1,'public.followup_agenda','SELECT') agenda",
+            [role],
+          )
+        ).rows,
+      ).toEqual([{ rpc: false, agenda: false }]);
+    }
+    await db.query("update public.employees set active=false where id=$1", [
+      agentEmployee,
+    ]);
+    expect((await agent(agenda, [id])).rows).toHaveLength(0);
+    await expect(agent(rpc, schedule(id))).rejects.toMatchObject({
+      code: "42501",
+    });
+  });
+  it("falha na auditoria reverte baixa e revisão", async () => {
+    const id = await createLead();
+    await admin(rpc, schedule(id));
+    const item = await get(id);
+    await db.exec(
+      "alter table public.lead_events add constraint no_completion check(action<>'COMPLETE') not valid",
+    );
+    try {
+      await expect(
+        admin(rpc, [
+          id,
+          randomUUID(),
+          "COMPLETE",
+          "Atendido",
+          null,
+          item.id,
+          0,
+        ]),
+      ).rejects.toThrow("no_completion");
+    } finally {
+      await db.exec(
+        "alter table public.lead_events drop constraint no_completion",
+      );
+    }
+    expect(await get(id)).toEqual(item);
+  });
+});
 describe("permissões e RLS reais", () => {
   it("admin cria lead e auditoria com autor na mesma operação", async () => {
     const id = await createLead();

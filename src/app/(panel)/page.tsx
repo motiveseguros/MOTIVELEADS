@@ -1,3 +1,4 @@
+import { Reminders } from "@/components/reminders";
 import Link from "next/link";
 import {
   Plus,
@@ -80,6 +81,7 @@ export default async function Dashboard() {
           ) : undefined
         }
       />
+      <Reminders />
       <section className="metrics" aria-label="Indicadores">
         {cards.map(({ label, count, icon: Icon, note }) => (
           <div className="metric" key={label}>

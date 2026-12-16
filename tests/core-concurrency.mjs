@@ -145,6 +145,17 @@ try {
       "select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')",
       [lead.id],
     );
+    const schedule =
+      "select public.record_lead_activity($1,$2,'SCHEDULE','Retorno de teste',to_char((now() at time zone 'America/Sao_Paulo')+interval '1 day','YYYY-MM-DD\"T\"HH24:MI'),null,null)";
+    const close = "select public.transition_lead($1,$2,'IN_PROGRESS')";
+    if (lead === first) {
+      await a.query("begin");
+      await a.query(schedule, [lead.id, randomUUID()]);
+      const closing = b.query(close, [lead.id, end]);
+      const blocked = assert.rejects(closing, /retorno pendente/);
+      await commitAfterBlocking(closing);
+      await blocked;
+    }
     await a.query("select public.assign_lead($1,$2,$3)", [
       lead.id,
       employees[2],
@@ -154,15 +165,33 @@ try {
       await one(b, "select id from public.leads where id=$1", [lead.id]),
       undefined,
     );
+    const visible = () =>
+      one(b, "select id from public.followup_agenda where lead_id=$1", [
+        lead.id,
+      ]);
+    assert.equal(await visible(), undefined);
     await actor(b, users[2]);
+    if (lead === first) {
+      const item = await visible();
+      assert.ok(item);
+      await b.query(
+        "select public.record_lead_activity($1,$2,'COMPLETE','Concluído',null,$3,0)",
+        [lead.id, randomUUID(), item.id],
+      );
+    }
     await b.query(
       "select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')",
       [lead.id],
     );
-    await b.query("select public.transition_lead($1,$2,'IN_PROGRESS')", [
-      lead.id,
-      end,
-    ]);
+    if (lead === second) {
+      await a.query("begin");
+      await a.query(close, [lead.id, end]);
+      const scheduling = b.query(schedule, [lead.id, randomUUID()]);
+      const blocked = assert.rejects(scheduling, /encerrado/);
+      await commitAfterBlocking(scheduling);
+      await blocked;
+    } else await b.query(close, [lead.id, end]);
+    assert.equal(await visible(), undefined);
     assert.equal(
       (await one(a, "select status from public.leads where id=$1", [lead.id]))
         .status,
@@ -176,7 +205,7 @@ try {
           [lead.id],
         )
       ).n,
-      lead.id === first.id ? 7 : 6,
+      lead.id === first.id ? 9 : 6,
     );
   }
   await a.query("reset role");
@@ -188,7 +217,7 @@ try {
     { messages: 0, jobs: 0 },
   );
   console.log(
-    "PASS · criação e edição concorrentes, PT409, 2 oportunidades, transferência/RLS, ganho e perda, 13 eventos, zero mensagens e jobs.",
+    "PASS · criação e edição concorrentes, PT409, agendamento x fechamento nas duas ordens, transferência/RLS, ganho e perda, 15 eventos, zero mensagens e jobs.",
   );
 } finally {
   await Promise.allSettled([a.end(), b.end()]);

@@ -1,5 +1,17 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-04 · 16/12/2026 · somente local
+
+Base a4cbeb0. A migration 021 cria a agenda, protegida pela visibilidade do lead e pela sessão ativa. Somente a RPC autenticada grava contatos e retornos. O bloqueio do lead precede a leitura da pendência. Autor, horário e vínculo são determinados no banco. A chave da operação é verificada dentro do escopo de autor e lead após verificar a autorização.
+
+- PostgreSQL descartável com duas conexões TCP. A suíte test:core:concurrency comprova bloqueio intermediário nas duas ordens de agendamento e fechamento. O primeiro impede encerrar com pendência. O segundo impede criar retorno após o encerramento. O teste também verifica transferência de visibilidade, conclusão pelo novo responsável, 15 eventos nas duas oportunidades e zero mensagens ou jobs.
+- Banco em memória. Prazo de Brasília, mudança do dia, hora inválida e passada, repetição, conflito de revisão, cancelamento, interação, encerramento, permissões, transferência, inativação e falha forçada da auditoria com rollback.
+- Testes de ação e renderização com dados sintéticos. Validação do formulário, sessão, autoria, escape de texto, filtro paginado, link da agenda, estado sem pendência e histórico de reagendamento.
+
+Regressão CORE-04 com 716 testes aprovados em 35 arquivos. Lint, typecheck, build e format:check passaram. Prova TCP executada em cluster descartável somente em loopback.
+
+Limites desta rodada local incluem a ausência de login real, PostgREST remoto, teste visual em aparelho e observação do temporizador em navegador autenticado. As contagens e a lista são consultas independentes e podem divergir temporariamente se o prazo vencer entre leituras.
+
 ## CORE-03 · 16/12/2026 · somente local
 
 Base 4ca7f73. A 020 acrescenta revisão por lead, atualizada pelo banco em qualquer UPDATE. A RPC edit_lead exige ADMIN ativo, bloqueia a ficha e compara a revisão antes de alterar. Mantém a RLS e o gatilho audit_lead existentes. Os campos de atribuição, etapa, origem e autoria ficam fora do contrato de edição.

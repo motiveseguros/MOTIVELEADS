@@ -58,6 +58,18 @@ export function HistoryList({
                       ?.name ?? "Equipe Motive")}{" "}
                 · {dateTime(event.created_at)}
               </p>
+              {typeof data.previous_due_at === "string" && (
+                <p>
+                  {event.action === "RESCHEDULE" ? "Prazo anterior" : "Prazo"} ·{" "}
+                  {dateTime(data.previous_due_at)}
+                </p>
+              )}
+              {typeof data.due_at === "string" && (
+                <p>Retorno · {dateTime(data.due_at)}</p>
+              )}
+              {typeof data.note === "string" && (
+                <p className="whitespace-pre-wrap">{data.note}</p>
+              )}
               {typeof data.status === "string" && (
                 <p>
                   Status:{" "}

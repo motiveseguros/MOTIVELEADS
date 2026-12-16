@@ -1,3 +1,5 @@
+import { pendingReturn } from "@/lib/agenda";
+import { LeadActivity } from "@/components/lead-activity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -33,8 +35,13 @@ export default async function LeadDetail({
   if (error) throw new Error("Falha ao carregar lead.");
   if (!lead) notFound();
   const page = pageNumber((await searchParams).page);
-  const [products, { employees, specialties }, { events, total }] =
-    await Promise.all([catalog(), team(), history(page, id)]);
+  const [products, { employees, specialties }, { events, total }, pending] =
+    await Promise.all([
+      catalog(),
+      team(),
+      history(page, id),
+      pendingReturn(id),
+    ]);
   const owner = employees.find((e) => e.id === lead.assigned_employee_id);
   const compatible = assignmentCandidates(
     employees,
@@ -106,6 +113,7 @@ export default async function LeadDetail({
               </div>
             </div>
           </section>
+          {!closed && <LeadActivity leadId={id} pending={pending} />}
           <section className="panel">
             <div className="panel-heading">
               <h2>Histórico da oportunidade</h2>
@@ -162,7 +170,12 @@ export default async function LeadDetail({
                   </p>
                 </ActionForm>
               )}
-              {lead.status === "IN_PROGRESS" && (
+              {lead.status === "IN_PROGRESS" && pending && (
+                <a href="#retornos" className="text-link">
+                  Conclua ou cancele o retorno pendente antes de encerrar →
+                </a>
+              )}
+              {lead.status === "IN_PROGRESS" && !pending && (
                 <ActionForm
                   action={transitionLead}
                   label="Finalizar atendimento"

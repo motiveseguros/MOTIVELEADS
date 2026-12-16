@@ -70,4 +70,8 @@ export const productSchema = z.object({
   name: z.string().trim().min(2).max(80),
   active: z.boolean(),
 });
-export type ActionState = { error?: string; success?: string };
+export type ActionState = {
+  error?: string;
+  success?: string;
+  nextRequestId?: string;
+};

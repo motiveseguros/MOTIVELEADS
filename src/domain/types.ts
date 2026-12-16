@@ -92,6 +92,11 @@ export const availabilityLabels: Record<Availability, string> = {
 export const eventLabels: Record<string, string> = {
   CREATED: "Lead criado",
   EDITED: "Ficha atualizada",
+  INTERACTION: "Interação registrada",
+  SCHEDULE: "Retorno agendado",
+  RESCHEDULE: "Retorno reagendado",
+  COMPLETE: "Retorno concluído",
+  CANCEL: "Retorno cancelado",
   CONVERTED_FROM_CONVERSATION: "Conversa convertida em lead",
   CONVERTED_FROM_WHATSAPP_INTAKE: "Lead criado pela coleta WhatsApp",
   ASSIGNED: "Lead atribuído",
