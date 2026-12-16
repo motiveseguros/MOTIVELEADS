@@ -31,6 +31,14 @@ export const leadSchema = z.object({
   product_id: id,
   notes: z.string().max(5000),
 });
+export const editLeadSchema = leadSchema.extend({
+  lead_id: id,
+  expected_revision: z
+    .string()
+    .regex(/^(0|[1-9]\d*)$/, "Recarregue a ficha.")
+    .transform(Number)
+    .pipe(z.int().nonnegative().max(2147483647)),
+});
 export const manualLeadSchema = leadSchema.extend({ request_id: id });
 export const conversionSchema = leadSchema.extend({ conversation_id: id });
 export const employeeSchema = z.object({

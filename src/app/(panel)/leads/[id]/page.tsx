@@ -61,6 +61,11 @@ export default async function LeadDetail({
           <section className="panel">
             <div className="panel-heading">
               <h2>Dados da oportunidade</h2>
+              {actor.profile.role === "ADMIN" && !closed && (
+                <Link className="text-link" href={"/leads/" + id + "/edit"}>
+                  Editar ficha
+                </Link>
+              )}
               <Status value={lead.status} />
             </div>
             <div className="panel-body">

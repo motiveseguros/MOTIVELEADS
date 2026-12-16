@@ -1,5 +1,18 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-03 · 16/12/2026 · somente local
+
+Base 4ca7f73. A 020 acrescenta revisão por lead, atualizada pelo banco em qualquer UPDATE. A RPC edit_lead exige ADMIN ativo, bloqueia a ficha e compara a revisão antes de alterar. Mantém a RLS e o gatilho audit_lead existentes. Os campos de atribuição, etapa, origem e autoria ficam fora do contrato de edição.
+
+- PostgreSQL local via TCP. Duas sessões tentaram editar a mesma revisão com bloqueio comprovado. Uma edição e um evento EDITED, outra operação rejeitada com PT409. A jornada da CORE-02 permanece coberta. Com a nova edição, o teste passa a ter 13 eventos nas duas oportunidades e continua com zero mensagens ou jobs.
+- Banco em memória. ADMIN inativo, AGENT responsável, escrita direta, grants de API, revisão nula e antiga, troca de produto incompatível ou inativo, telefone inválido, fechamento, repetição sem mudanças e falha forçada da auditoria. A transação rejeitada preserva a ficha e a revisão.
+- Interface renderizada em teste com dados sintéticos. Verificação de acesso à página de edição, dados iniciais, escape de texto, rótulos para telas pequenas e exibição de transições no histórico. A ação descarta campos de autoria, etapa e responsabilidade enviados pelo cliente e não repete PT409.
+- Paginação por criação decrescente e UUID decrescente. O desempate estabiliza páginas com datas iguais para um conjunto fixo. Inclusões entre leituras ainda podem deslocar registros na paginação por offset.
+
+Regressão local aprovada em 16/12/2026. Foram 691 testes em 34 arquivos. Lint, typecheck, build e format:check passaram.
+
+Ainda pendem validação visual em dispositivos e zoom, autenticação real, PostgREST e homologação pela equipe. Não houve publicação ou alteração remota.
+
 ## CORE-02 · 16/12/2026 · somente local
 
 Base 811dfe7, migrations 001–017 preservadas e 019 local. Sem 018 experimental. A branch phase-coexistence-local-review permanece em 9229485.

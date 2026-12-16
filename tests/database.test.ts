@@ -1,3 +1,4 @@
+import type { Lead } from "../src/domain/types";
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile, readdir } from "node:fs/promises";
@@ -159,6 +160,167 @@ describe("cadastro manual CORE-02", () => {
     }
     expect(await counts()).toEqual(before);
   });
+});
+describe("CORE-03 · edição administrativa", () => {
+  const sql =
+    "select public.edit_lead($1,$2,'Ficha corrigida',$3,'teste@example.com','Vitória','es',$4,'Nota de teste') changed";
+  const edit = (id: string, rev: number, p = product, phone = "11900000000") =>
+    admin(sql, [id, rev, phone, p]);
+  const read = (id: string) =>
+    admin<Lead>("select * from public.leads where id=$1", [id]).then(
+      (r) => r.rows[0],
+    );
+  const events = (id: string) =>
+    admin(
+      "select actor_id,data from public.lead_events where lead_id=$1 and action='EDITED'",
+      [id],
+    ).then((r) => r.rows);
+  it("documenta campos sem replicar observações e preserva a atribuição", async () => {
+    const id = await createLead();
+    await assign(id);
+    const before = await read(id);
+    await expect(edit(id, 0)).rejects.toMatchObject({ code: "PT409" });
+    expect((await edit(id, 1)).rows[0]).toEqual({ changed: true });
+    expect(await read(id)).toMatchObject({
+      revision: 2,
+      name: "Ficha corrigida",
+      state: "ES",
+      status: "ASSIGNED",
+      assigned_employee_id: agentEmployee,
+      assigned_at: before.assigned_at,
+      creation_source: before.creation_source,
+    });
+    expect((await edit(id, 2)).rows[0]).toEqual({ changed: false });
+    expect(await events(id)).toEqual([
+      {
+        actor_id: adminId,
+        data: {
+          actor_name: "Admin",
+          revision: 2,
+          changed_fields: ["city", "email", "name", "notes", "phone", "state"],
+        },
+      },
+    ]);
+    expect((await read(id)).revision).toBe(2);
+  });
+  it("não permite edição por ADMIN inativo ou com revisão nula", async () => {
+    const id = await createLead();
+    await expect(
+      admin(sql, [id, null, "11900000000", product]),
+    ).rejects.toMatchObject({ code: "PT409" });
+    await db.query(
+      "update public.employees set active=false where profile_id=$1",
+      [adminId],
+    );
+    try {
+      await expect(edit(id, 0)).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await db.query(
+        "update public.employees set active=true where profile_id=$1",
+        [adminId],
+      );
+    }
+    expect(await events(id)).toHaveLength(0);
+  });
+  it("nega agente responsável, atualização direta, anon e serviço", async () => {
+    const id = await createLead();
+    await assign(id);
+    await expect(
+      agent(sql, [id, 1, "11900000000", product]),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      admin("update public.leads set name='Direto' where id=$1", [id]),
+    ).rejects.toMatchObject({ code: "42501" });
+    for (const role of ["anon", "service_role"]) {
+      expect(
+        (
+          await db.query(
+            "select has_function_privilege($1,'public.edit_lead(uuid,integer,text,text,text,text,text,uuid,text)','EXECUTE') ok",
+            [role],
+          )
+        ).rows[0],
+      ).toEqual({ ok: false });
+    }
+    expect(await events(id)).toHaveLength(0);
+  });
+  it("produto diferente exige compatibilidade e atividade", async () => {
+    const id = await createLead();
+    await assign(id);
+    await db.query(
+      "delete from public.employee_products where employee_id=$1 and product_id=$2",
+      [agentEmployee, otherProduct],
+    );
+    await expect(edit(id, 1, otherProduct)).rejects.toThrow("responsável");
+    await db.query("insert into public.employee_products values($1,$2)", [
+      agentEmployee,
+      otherProduct,
+    ]);
+    await db.query("update public.products set active=false where id=$1", [
+      otherProduct,
+    ]);
+    await expect(edit(id, 1, otherProduct)).rejects.toThrow("indisponível");
+    await db.query("update public.products set active=true where id=$1", [
+      otherProduct,
+    ]);
+    await edit(id, 1, otherProduct);
+    expect(await read(id)).toMatchObject({
+      product_id: otherProduct,
+      assigned_employee_id: agentEmployee,
+    });
+    expect(await events(id)).toMatchObject([
+      {
+        data: {
+          previous_product_name: expect.any(String),
+          product_name: expect.any(String),
+        },
+      },
+    ]);
+    await agent("select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')", [
+      id,
+    ]);
+    await agent(
+      "select public.transition_lead($1,'CLOSED_WON','IN_PROGRESS')",
+      [id],
+    );
+    await db.query(
+      "delete from public.employee_products where employee_id=$1 and product_id=$2",
+      [agentEmployee, otherProduct],
+    );
+  });
+  it("preserva a ficha quando o telefone é inválido ou a auditoria falha", async () => {
+    const id = await createLead(),
+      before = await read(id);
+    await expect(edit(id, 0, product, "--------")).rejects.toThrow("telefone");
+    await db.exec(
+      "alter table public.lead_events add constraint reject_edit check(action <> 'EDITED') not valid",
+    );
+    try {
+      await expect(edit(id, 0)).rejects.toThrow("reject_edit");
+    } finally {
+      await db.exec(
+        "alter table public.lead_events drop constraint reject_edit",
+      );
+    }
+    expect(await read(id)).toEqual(before);
+    expect(await events(id)).toHaveLength(0);
+  });
+  it.each(["CLOSED_WON", "CLOSED_LOST"])(
+    "preserva %s mesmo com revisão correta",
+    async (status) => {
+      const id = await createLead();
+      await assign(id);
+      await agent(
+        "select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')",
+        [id],
+      );
+      await agent("select public.transition_lead($1,$2,'IN_PROGRESS')", [
+        id,
+        status,
+      ]);
+      await expect(edit(id, 3)).rejects.toThrow("encerrado");
+      expect(await events(id)).toHaveLength(0);
+    },
+  );
 });
 describe("permissões e RLS reais", () => {
   it("admin cria lead e auditoria com autor na mesma operação", async () => {

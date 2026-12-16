@@ -24,7 +24,7 @@ export function LeadsTable({
       </div>
     );
   return (
-    <div className="table-scroll">
+    <div className="table-scroll lead-list">
       <table>
         <thead>
           <tr>
@@ -48,6 +48,7 @@ export function LeadsTable({
                 <small>{l.phone}</small>
               </td>
               <td>
+                <span className="mobile-label">Produto</span>
                 {products.find((p) => p.id === l.product_id)?.name ??
                   "Produto indisponível"}
               </td>
@@ -55,10 +56,14 @@ export function LeadsTable({
                 <Status value={l.status} />
               </td>
               <td>
+                <span className="mobile-label">Responsável</span>
                 {employees.find((e) => e.id === l.assigned_employee_id)?.name ??
                   "Aguardando atribuição"}
               </td>
-              <td className="tabular-nums muted">{dateTime(l.created_at)}</td>
+              <td className="tabular-nums muted">
+                <span className="mobile-label">Entrada</span>
+                {dateTime(l.created_at)}
+              </td>
               <td>
                 <Link
                   href={"/leads/" + l.id}

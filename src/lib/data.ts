@@ -22,7 +22,8 @@ export async function listLeads(page: number, status?: LeadStatus, query = "") {
   let request = db
     .from("leads")
     .select("*", { count: "exact" })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
   if (status) request = request.eq("status", status);
   if (query)
     request = request.ilike("name", "%" + query.replace(/[%_]/g, "") + "%");
@@ -70,7 +71,8 @@ export async function history(page = 1, leadId?: string) {
   let request = db
     .from("lead_events")
     .select("*", { count: "exact" })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
   if (leadId) request = request.eq("lead_id", leadId);
   const { data, count, error } = await request.range(
     (page - 1) * 25,

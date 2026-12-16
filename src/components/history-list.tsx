@@ -8,6 +8,15 @@ import {
   type LeadStatus,
 } from "@/domain/types";
 import { dateTime } from "@/lib/utils";
+const fieldLabels: Record<string, string> = {
+  name: "Nome",
+  phone: "Telefone",
+  email: "E-mail",
+  city: "Cidade",
+  state: "UF",
+  product_id: "Produto",
+  notes: "Observações",
+};
 export function HistoryList({
   events,
   employees,
@@ -52,9 +61,36 @@ export function HistoryList({
               {typeof data.status === "string" && (
                 <p>
                   Status:{" "}
+                  {typeof data.previous_status === "string" &&
+                    data.previous_status !== data.status && (
+                      <>
+                        {statusLabels[data.previous_status as LeadStatus] ??
+                          data.previous_status}{" "}
+                        →{" "}
+                      </>
+                    )}
                   {statusLabels[data.status as LeadStatus] ?? data.status}
                 </p>
               )}
+              {Array.isArray(data.changed_fields) && (
+                <p>
+                  Campos alterados:{" "}
+                  {data.changed_fields
+                    .flatMap((field) =>
+                      typeof field === "string" &&
+                      Object.hasOwn(fieldLabels, field)
+                        ? [fieldLabels[field]]
+                        : [],
+                    )
+                    .join(", ")}
+                </p>
+              )}
+              {typeof data.previous_product_name === "string" &&
+                typeof data.product_name === "string" && (
+                  <p>
+                    Produto: {data.previous_product_name} → {data.product_name}
+                  </p>
+                )}
               {typeof data.employee_id === "string" && (
                 <p>
                   {data.previous_employee_id && (

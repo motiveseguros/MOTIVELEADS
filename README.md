@@ -1,4 +1,14 @@
-# MOTIVE LEADS — CORE-02 local
+# MOTIVE LEADS — CORE-03 local
+
+## Correção da ficha e histórico comercial
+
+Na ficha aberta, o ADMIN ativo pode escolher **Editar ficha**. Nome, telefone, e-mail, cidade, UF, produto e observações são editáveis. A edição mantém a origem, a etapa e o responsável. Leads ganhos ou perdidos continuam fechados. O agente acompanha o histórico das oportunidades atribuídas a ele, sem permissão de edição.
+
+O produto atual pode continuar na ficha se estiver inativo. Para trocar, o destino deve estar ativo e ser atendido pelo responsável atual. Sem compatibilidade, reveja a atribuição separadamente. Se não houver especialista comum, a troca fica bloqueada. Não há transferência automática.
+
+Uma mudança de etapa, responsável ou ficha invalida a versão anterior. Em conflito, volte ao lead, leia a versão atual e reaplique apenas o necessário. Não há repetição automática. Salvar sem mudança não cria evento. O histórico registra o autor, horário, revisão, campos alterados e a troca de produto. Os valores anteriores de contato e observações não são copiados para o histórico.
+
+A migration 020 é local e sucede a 019. Não altera registros comerciais existentes nem exige integração com canais externos. A validação em ambiente compartilhado permanece pendente.
 
 ## Cadastro comercial independente
 

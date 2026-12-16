@@ -34,6 +34,7 @@ export function ActionForm({
   className = "",
   destructive = false,
   requestId,
+  preserveValues = false,
 }: {
   action: FormAction;
   children: ReactNode;
@@ -41,6 +42,7 @@ export function ActionForm({
   className?: string;
   destructive?: boolean;
   requestId?: string;
+  preserveValues?: boolean;
 }) {
   // Keep one identity and the typed fields across failed submissions.
   const [operation] = useState(requestId);
@@ -48,7 +50,11 @@ export function ActionForm({
   return (
     <form
       action={formAction}
-      onReset={operation ? (event) => event.preventDefault() : undefined}
+      onReset={
+        operation || preserveValues
+          ? (event) => event.preventDefault()
+          : undefined
+      }
       className={"space-y-4 " + className}
     >
       {operation && <input type="hidden" name="request_id" value={operation} />}

@@ -48,6 +48,7 @@ export interface EmployeeProduct {
   product_id: string;
 }
 export interface Lead {
+  revision: number;
   creation_source: "MANUAL" | "WHATSAPP_INTAKE";
   id: string;
   created_at: string;
@@ -90,6 +91,7 @@ export const availabilityLabels: Record<Availability, string> = {
 };
 export const eventLabels: Record<string, string> = {
   CREATED: "Lead criado",
+  EDITED: "Ficha atualizada",
   CONVERTED_FROM_CONVERSATION: "Conversa convertida em lead",
   CONVERTED_FROM_WHATSAPP_INTAKE: "Lead criado pela coleta WhatsApp",
   ASSIGNED: "Lead atribuído",

@@ -4,6 +4,7 @@ import { requireActor, requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
   manualLeadSchema,
+  editLeadSchema,
   assignmentSchema,
   transitionSchema,
   type ActionState,
@@ -47,6 +48,50 @@ export async function createLead(
   }
   result(null);
   redirect("/leads/" + leadId);
+}
+export async function editLead(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  await requireAdmin();
+  const parsed = editLeadSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success)
+    return {
+      error: "Confira os campos da ficha, incluindo telefone, e-mail e UF.",
+    };
+  const d = parsed.data;
+  const db = await createClient();
+  const uncertain = {
+    error:
+      "Não foi possível confirmar a alteração. Reabra a ficha e confira os dados antes de tentar novamente.",
+  };
+  try {
+    const { data, error } = await db.rpc("edit_lead", {
+      p_lead_id: d.lead_id,
+      p_expected_revision: d.expected_revision,
+      p_name: d.name,
+      p_phone: d.phone,
+      p_email: d.email,
+      p_city: d.city,
+      p_state: d.state,
+      p_product_id: d.product_id,
+      p_notes: d.notes,
+    });
+    if (error?.code === "PT409")
+      return {
+        error:
+          "Esta ficha mudou desde que você a abriu. Nenhuma edição foi salva. Volte ao lead e confira a versão atual antes de editar novamente.",
+      };
+    if (error?.code === "23514")
+      return { error: "Confira o formato e o tamanho dos campos." };
+    if (error?.code) return result(error);
+    if (error || data === null) return uncertain;
+    if (!data) return { error: "Nenhuma alteração para salvar." };
+  } catch {
+    return uncertain;
+  }
+  result(null);
+  redirect("/leads/" + d.lead_id);
 }
 export async function assignLead(
   _: ActionState,

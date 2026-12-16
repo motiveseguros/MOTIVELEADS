@@ -26,7 +26,48 @@ vi.mock("next/navigation", () => ({
   },
 }));
 import { createEmployee } from "../src/app/actions/employees";
-import { createLead } from "../src/app/actions/leads";
+import { createLead, editLead } from "../src/app/actions/leads";
+function editForm() {
+  const data = form();
+  data.set("lead_id", id);
+  data.set("expected_revision", "3");
+  return data;
+}
+it("edição requer ADMIN e uma revisão válida", async () => {
+  m.guard.mockRejectedValueOnce(Error("negado"));
+  await expect(editLead({}, editForm())).rejects.toThrow("negado");
+  const input = editForm();
+  input.set("expected_revision", "");
+  expect((await editLead({}, input)).error).toBeTruthy();
+  expect(m.rpc).not.toHaveBeenCalled();
+});
+it("edição envia somente campos permitidos e não repete após conflito", async () => {
+  const input = editForm();
+  input.set("assigned_employee_id", randomUUID());
+  input.set("status", "CLOSED_WON");
+  input.set("actor_id", id);
+  m.rpc.mockResolvedValueOnce({ error: { code: "PT409" } });
+  expect((await editLead({}, input)).error).toContain("ficha mudou");
+  expect(m.rpc).toHaveBeenCalledTimes(1);
+  expect(m.rpc).toHaveBeenCalledWith("edit_lead", {
+    p_name: "Teste",
+    p_email: email,
+    p_city: "",
+    p_phone: "(11) 90000-0000",
+    p_state: "",
+    p_notes: "",
+    p_product_id: product,
+    p_expected_revision: 3,
+    p_lead_id: id,
+  });
+});
+it("volta à ficha somente após confirmação de mudança", async () => {
+  m.rpc
+    .mockResolvedValueOnce({ data: false })
+    .mockResolvedValueOnce({ data: true });
+  expect((await editLead({}, editForm())).error).toContain("Nenhuma alteração");
+  await expect(editLead({}, editForm())).rejects.toThrow("/leads/" + id);
+});
 function query(fn: typeof m.profile) {
   return { select: () => ({ eq: () => ({ maybeSingle: fn }) }) };
 }

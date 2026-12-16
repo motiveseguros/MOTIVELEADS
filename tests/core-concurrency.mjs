@@ -78,26 +78,29 @@ try {
   await a.query("begin");
   const first = await create(a, key);
   const pending = create(b, key);
-  try {
-    const deadline = Date.now() + 3000;
-    while (
-      !(
-        await one(
-          a,
-          "select pg_backend_pid()=any(pg_blocking_pids($1)) waiting",
-          [b.processID],
-        )
-      ).waiting
-    ) {
-      assert.ok(Date.now() < deadline, "Sem sobreposição comprovada");
-      await wait(10);
+  async function commitAfterBlocking(pending) {
+    try {
+      const deadline = Date.now() + 3000;
+      while (
+        !(
+          await one(
+            a,
+            "select pg_backend_pid()=any(pg_blocking_pids($1)) waiting",
+            [b.processID],
+          )
+        ).waiting
+      ) {
+        assert.ok(Date.now() < deadline, "Sem sobreposição comprovada");
+        await wait(10);
+      }
+      await a.query("commit");
+    } catch (error) {
+      await a.query("rollback");
+      await pending.catch(() => {});
+      throw error;
     }
-    await a.query("commit");
-  } catch (error) {
-    await a.query("rollback");
-    await pending.catch(() => {});
-    throw error;
   }
+  await commitAfterBlocking(pending);
   assert.deepEqual(await pending, first);
   assert.deepEqual(await create(b, key), first);
   assert.deepEqual(
@@ -109,6 +112,26 @@ try {
   );
   const second = await create(b, randomUUID());
   assert.notEqual(first.id, second.id);
+  const edit = (db, name) =>
+    one(
+      db,
+      "select public.edit_lead($1,0,$2,'11900000000','','','',$3,'') changed",
+      [first.id, name, product],
+    );
+  await a.query("begin");
+  assert.deepEqual(await edit(a, "Ficha corrigida"), { changed: true });
+  const stale = edit(b, "Ficha antiga");
+  const rejected = assert.rejects(stale, { code: "PT409" });
+  await commitAfterBlocking(stale);
+  await rejected;
+  assert.deepEqual(
+    await one(
+      a,
+      "select name,revision,(select count(*)::int from public.lead_events where lead_id=$1 and action='EDITED') edits from public.leads where id=$1",
+      [first.id],
+    ),
+    { name: "Ficha corrigida", revision: 1, edits: 1 },
+  );
   for (const [lead, end] of [
     [first, "CLOSED_WON"],
     [second, "CLOSED_LOST"],
@@ -153,7 +176,7 @@ try {
           [lead.id],
         )
       ).n,
-      6,
+      lead.id === first.id ? 7 : 6,
     );
   }
   await a.query("reset role");
@@ -165,7 +188,7 @@ try {
     { messages: 0, jobs: 0 },
   );
   console.log(
-    "PASS · concorrência TCP comprovada, repetição após commit, 2 oportunidades, transferência/RLS, ganho e perda, 12 eventos, zero mensagens e jobs.",
+    "PASS · criação e edição concorrentes, PT409, 2 oportunidades, transferência/RLS, ganho e perda, 13 eventos, zero mensagens e jobs.",
   );
 } finally {
   await Promise.allSettled([a.end(), b.end()]);

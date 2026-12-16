@@ -159,6 +159,13 @@ export interface Database {
         },
         string
       >;
+      edit_lead: Fn<
+        Database["public"]["Functions"]["create_lead"]["Args"] & {
+          p_lead_id: string;
+          p_expected_revision: number;
+        },
+        boolean
+      >;
       create_lead_once: Fn<
         Database["public"]["Functions"]["create_lead"]["Args"] & {
           p_request_id: string;

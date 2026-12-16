@@ -660,6 +660,83 @@ textarea {
     font-size: 36px;
   }
 }
+.lead-list .mobile-label {
+  display: none;
+}
+.account,
+.account > div,
+.page-heading > div,
+.dashboard-grid > *,
+.filters .field {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pagination,
+.detail-grid .panel-heading {
+  flex-wrap: wrap;
+}
+.timeline li > div,
+.form-grid > *,
+.details > div,
+.detail-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .lead-list table,
+  .lead-list tbody {
+    display: block;
+    white-space: normal;
+  }
+  .lead-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lead-list tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 16px 20px;
+    gap: 8px;
+    border-top: 1px solid #edf0f2;
+  }
+  .lead-list td {
+    grid-column: 1/-1;
+    border: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .lead-list td:first-child {
+    grid-column: 1;
+    font-size: 15px;
+  }
+  .lead-list td:nth-child(3) {
+    grid-area: 1/2;
+  }
+  .lead-list td:last-child {
+    display: none;
+  }
+  .lead-list .mobile-label {
+    display: inline-block;
+    width: 6rem;
+    color: #536775;
+  }
+  .lead-list .strong-link {
+    display: block;
+    padding-block: 6px;
+  }
+  .detail-grid .panel-heading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .field input,
+  .field select,
+  .field textarea {
+    font-size: 16px;
+  }
+}
 @media (max-width: 600px) {
   .main {
     padding: 24px 16px;
@@ -673,6 +750,8 @@ textarea {
   .account {
     width: 100%;
     justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
   }
   .page-heading {
     align-items: flex-start;
