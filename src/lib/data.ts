@@ -17,7 +17,12 @@ export async function team() {
     throw new Error("Falha ao carregar funcionários.");
   return { employees: employees.data, specialties: specialties.data };
 }
-export async function listLeads(page: number, status?: LeadStatus, query = "") {
+export async function listLeads(
+  page: number,
+  status?: LeadStatus,
+  query = "",
+  clientId?: string,
+) {
   const db = await createClient();
   let request = db
     .from("leads")
@@ -25,6 +30,7 @@ export async function listLeads(page: number, status?: LeadStatus, query = "") {
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
   if (status) request = request.eq("status", status);
+  if (clientId) request = request.eq("client_id", clientId);
   if (query)
     request = request.ilike("name", "%" + query.replace(/[%_]/g, "") + "%");
   const { data, count, error } = await request.range(

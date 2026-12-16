@@ -44,6 +44,7 @@ const lead: Lead = {
   status: "NEW",
   name: "Cliente sintético",
   notes: "<script>inofensivo</script>",
+  client_id: null,
   creation_source: "MANUAL",
 };
 const page = () => EditLead({ params: Promise.resolve({ id: lead.id }) });

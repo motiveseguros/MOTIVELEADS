@@ -39,6 +39,25 @@ export const editLeadSchema = leadSchema.extend({
     .transform(Number)
     .pipe(z.int().nonnegative().max(2147483647)),
 });
+const revision = editLeadSchema.shape.expected_revision;
+export const clientSchema = leadSchema
+  .omit({ product_id: true, notes: true })
+  .extend({
+    request_id: id,
+    client_id: id.optional(),
+    expected_revision: revision.optional(),
+    lead_id: id.optional(),
+    confirm_shared: z.boolean(),
+  })
+  .refine((d) => Boolean(d.client_id) === (d.expected_revision !== undefined));
+export const linkClientSchema = z.object({
+  lead_id: id,
+  expected_revision: revision,
+  client_id: id,
+  client_revision: revision,
+  operation: z.enum(["link", "unlink"]),
+  confirmed: z.literal("on"),
+});
 export const manualLeadSchema = leadSchema.extend({ request_id: id });
 export const conversionSchema = leadSchema.extend({ conversation_id: id });
 export const employeeSchema = z.object({

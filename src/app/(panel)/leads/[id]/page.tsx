@@ -1,5 +1,7 @@
 import { pendingReturn } from "@/lib/agenda";
 import { LeadActivity } from "@/components/lead-activity";
+import { getClient } from "@/lib/clients";
+import { ClientLinkForm } from "@/components/client-forms";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -35,13 +37,19 @@ export default async function LeadDetail({
   if (error) throw new Error("Falha ao carregar lead.");
   if (!lead) notFound();
   const page = pageNumber((await searchParams).page);
-  const [products, { employees, specialties }, { events, total }, pending] =
-    await Promise.all([
-      catalog(),
-      team(),
-      history(page, id),
-      pendingReturn(id),
-    ]);
+  const [
+    products,
+    { employees, specialties },
+    { events, total },
+    pending,
+    client,
+  ] = await Promise.all([
+    catalog(),
+    team(),
+    history(page, id),
+    pendingReturn(id),
+    lead.client_id ? getClient(lead.client_id) : null,
+  ]);
   const owner = employees.find((e) => e.id === lead.assigned_employee_id);
   const compatible = assignmentCandidates(
     employees,
@@ -105,6 +113,32 @@ export default async function LeadDetail({
                   <dd>{lead.assigned_at ? dateTime(lead.assigned_at) : "—"}</dd>
                 </div>
               </dl>
+              <div className="border-t border-input mt-6 pt-4">
+                <h3 className="text-xs mb-2">Cliente</h3>
+                {client ? (
+                  <>
+                    <Link href={"/clients/" + client.id} className="text-link">
+                      {client.name} · Abrir ficha →
+                    </Link>
+                    {actor.profile.role === "ADMIN" && (
+                      <details className="return-form mt-3">
+                        <summary>Revisar vínculo</summary>
+                        <ClientLinkForm
+                          lead={lead}
+                          client={client}
+                          link={false}
+                        />
+                      </details>
+                    )}
+                  </>
+                ) : actor.profile.role === "ADMIN" ? (
+                  <Link className="text-link" href={"/clients?lead=" + id}>
+                    Vincular cliente →
+                  </Link>
+                ) : (
+                  <p className="muted text-sm">Sem cliente vinculado.</p>
+                )}
+              </div>
               <div className="border-t border-input mt-7 pt-5">
                 <h3 className="text-xs mb-3">Observações</h3>
                 <p className="text-sm muted whitespace-pre-wrap wrap-break-word">

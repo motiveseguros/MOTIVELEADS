@@ -47,7 +47,29 @@ export interface EmployeeProduct {
   employee_id: string;
   product_id: string;
 }
+export interface Client {
+  id: string;
+  name: string;
+  phone: string;
+  phone_digits: string;
+  email: string | null;
+  city: string | null;
+  state: string | null;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+}
+export interface ClientEvent {
+  id: string;
+  client_id: string;
+  actor_id: string;
+  action: "CREATED" | "EDITED" | "LINKED" | "UNLINKED";
+  lead_id: string | null;
+  shared_contact_confirmed: boolean;
+  created_at: string;
+}
 export interface Lead {
+  client_id: string | null;
   revision: number;
   creation_source: "MANUAL" | "WHATSAPP_INTAKE";
   id: string;
@@ -92,6 +114,8 @@ export const availabilityLabels: Record<Availability, string> = {
 export const eventLabels: Record<string, string> = {
   CREATED: "Lead criado",
   EDITED: "Ficha atualizada",
+  CLIENT_LINKED: "Cliente vinculado",
+  CLIENT_UNLINKED: "Cliente desvinculado",
   INTERACTION: "Interação registrada",
   SCHEDULE: "Retorno agendado",
   RESCHEDULE: "Retorno reagendado",

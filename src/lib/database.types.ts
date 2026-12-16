@@ -32,6 +32,8 @@ import type {
   IntakeStep,
 } from "@/domain/whatsapp-intake";
 import type {
+  Client,
+  ClientEvent,
   Profile,
   Employee,
   Product,
@@ -79,6 +81,8 @@ export interface Database {
       products: Table<Product>;
       employee_products: Table<EmployeeProduct>;
       leads: Table<Lead>;
+      clients: Table<Client>;
+      client_events: Table<ClientEvent>;
       lead_followups: Table<Followup>;
       lead_events: Table<LeadEvent>;
     };
@@ -94,6 +98,30 @@ export interface Database {
       };
     };
     Functions: {
+      save_client: Fn<
+        {
+          p_request_id: string;
+          p_client_id: string | null;
+          p_expected_revision: number | null;
+          p_name: string;
+          p_phone: string;
+          p_email: string;
+          p_city: string;
+          p_state: string;
+          p_confirm_shared: boolean;
+        },
+        string
+      >;
+      set_lead_client: Fn<
+        {
+          p_lead_id: string;
+          p_expected_revision: number;
+          p_client_id: string;
+          p_client_revision: number;
+          p_link: boolean;
+        },
+        undefined
+      >;
       record_lead_activity: Fn<
         {
           p_lead_id: string;

@@ -590,6 +590,177 @@ describe("CORE-04 · agenda comercial", () => {
     expect(await get(id)).toEqual(item);
   });
 });
+describe("CORE-05 · clientes e carteiras", () => {
+  const save =
+    "select public.save_client($1,$2,$3,$4,$5,$6,'Vitória','es',$7) id";
+  const link = "select public.set_lead_client($1,$2,$3,$4,$5)";
+  const read = "select * from public.clients where id=$1";
+  const audit = "select * from public.client_events where client_id=$1";
+  const opportunities = "select id from public.leads where client_id=$1";
+  let n = 0;
+  const input = () => [
+    randomUUID(),
+    null,
+    null,
+    "Cliente teste",
+    "1191234" + String(++n).padStart(4, "0"),
+    "cliente" + n + "@example.com",
+    false,
+  ];
+  const create = async (args: unknown[] = input()) =>
+    (await admin<{ id: string }>(save, args)).rows[0].id;
+  it("repetição não duplica e divergência não sobrescreve", async () => {
+    const args = input(),
+      id = await create(args);
+    expect(await create(args)).toBe(id);
+    await expect(
+      create([...args.slice(0, 3), "Outra pessoa", ...args.slice(4)]),
+    ).rejects.toMatchObject({ code: "PT409" });
+    expect((await admin(audit, [id])).rows).toHaveLength(1);
+    expect((await agent(read, [id])).rows).toHaveLength(0);
+  });
+  it("exige revisão para telefone normalizado e e-mail sem distinção de caixa", async () => {
+    const args = input(),
+      id = await create(args);
+    const duplicate = input();
+    duplicate[4] = "(11) " + String(args[4]).slice(2);
+    await expect(create(duplicate)).rejects.toThrow("compartilhado");
+    duplicate[6] = true;
+    const distinct = await create(duplicate);
+    expect(distinct).not.toBe(id);
+    expect((await admin(audit, [distinct])).rows[0]).toMatchObject({
+      shared_contact_confirmed: true,
+    });
+    const email = input();
+    email[5] = String(args[5]).toUpperCase();
+    await expect(create(email)).rejects.toThrow("compartilhado");
+  });
+  it("dois agentes enxergam o mesmo cliente e somente sua própria oportunidade", async () => {
+    const client = await create(),
+      one = await createLead(),
+      two = await createLead();
+    await assign(one);
+    await assign(two, otherEmployee);
+    await admin(link, [one, 1, client, 0, true]);
+    await admin(link, [two, 1, client, 0, true]);
+    expect((await admin(opportunities, [client])).rows).toHaveLength(2);
+    for (const [who, lead] of [
+      [agentId, one],
+      [otherId, two],
+    ]) {
+      expect((await asUser(who, read, [client])).rows).toHaveLength(1);
+      expect((await asUser(who, opportunities, [client])).rows).toEqual([
+        { id: lead },
+      ]);
+      expect((await asUser(who, audit, [client])).rows).toHaveLength(0);
+    }
+    await expect(agent(link, [one, 2, client, 0, false])).rejects.toMatchObject(
+      { code: "42501" },
+    );
+    await assign(one, otherEmployee, agentEmployee);
+    expect((await agent(read, [client])).rows).toHaveLength(0);
+    expect((await asUser(otherId, opportunities, [client])).rows).toHaveLength(
+      2,
+    );
+    await db.query("update public.employees set active=false where id=$1", [
+      otherEmployee,
+    ]);
+    expect((await asUser(otherId, read, [client])).rows).toHaveLength(0);
+  });
+  it("edição da ficha separada, revisões antigas, desvínculo e correção explícita", async () => {
+    const c = await create(),
+      next = await create(),
+      id = await createLead();
+    const lead = async () =>
+      (await admin<Lead>("select * from public.leads where id=$1", [id]))
+        .rows[0];
+    const before = await lead();
+    await admin(link, [id, 0, c, 0, true]);
+    const edit = input();
+    const args = [edit[0], c, 0, "Correção", ...edit.slice(4)];
+    await create(args);
+    await expect(
+      create([randomUUID(), ...args.slice(1)]),
+    ).rejects.toMatchObject({ code: "PT409" });
+    expect((await admin(read, [c])).rows[0]).toMatchObject({
+      name: "Correção",
+      revision: 1,
+    });
+    expect(await lead()).toEqual({ ...before, client_id: c, revision: 1 });
+    await expect(admin(link, [id, 1, next, 0, true])).rejects.toMatchObject({
+      code: "PT409",
+    });
+    await expect(admin(link, [id, 1, c, 0, false])).rejects.toMatchObject({
+      code: "PT409",
+    });
+    await admin(link, [id, 1, c, 1, false]);
+    await admin(link, [id, 2, next, 0, true]);
+    expect(await lead()).toEqual({ ...before, client_id: next, revision: 3 });
+    expect((await admin(audit, [c])).rows).toHaveLength(4);
+  });
+  it("bloqueia DML e RPC não autorizadas, inclusive ADMIN inativo", async () => {
+    await expect(agent(save, input())).rejects.toMatchObject({ code: "42501" });
+    for (const table of ["clients", "client_events"])
+      await expect(admin("delete from public." + table)).rejects.toMatchObject({
+        code: "42501",
+      });
+    for (const role of ["anon", "service_role"])
+      expect(
+        (
+          await db.query(
+            "select has_function_privilege($1,'public.save_client(uuid,uuid,integer,text,text,text,text,text,boolean)','EXECUTE') a,has_function_privilege($1,'public.set_lead_client(uuid,integer,uuid,integer,boolean)','EXECUTE') b,has_table_privilege($1,'public.clients','SELECT') c",
+            [role],
+          )
+        ).rows,
+      ).toEqual([{ a: false, b: false, c: false }]);
+    await db.query("update public.employees set active=false where id=$1", [
+      adminEmployee,
+    ]);
+    try {
+      await expect(create()).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await db.query("update public.employees set active=true where id=$1", [
+        adminEmployee,
+      ]);
+    }
+  });
+  it("falha na auditoria reverte o vínculo, revisão e eventos", async () => {
+    const client = await create(),
+      lead = await createLead();
+    await db.exec(
+      "alter table public.lead_events add constraint reject_link check(action<>'CLIENT_LINKED') not valid",
+    );
+    try {
+      await expect(admin(link, [lead, 0, client, 0, true])).rejects.toThrow(
+        "reject_link",
+      );
+    } finally {
+      await db.exec(
+        "alter table public.lead_events drop constraint reject_link",
+      );
+    }
+    expect(
+      (
+        await admin("select revision,client_id from public.leads where id=$1", [
+          lead,
+        ])
+      ).rows,
+    ).toEqual([{ revision: 0, client_id: null }]);
+    expect((await admin(audit, [client])).rows).toHaveLength(1);
+  });
+  it("recusa telefone, revisão e referência inválidos", async () => {
+    const args = input();
+    args[4] = "--------";
+    await expect(create(args)).rejects.toMatchObject({ code: "23514" });
+    const id = await createLead();
+    await expect(
+      admin(link, [id, 0, randomUUID(), 0, true]),
+    ).rejects.toMatchObject({ code: "PT409" });
+    await expect(
+      admin(link, [id, null, await create(), 0, true]),
+    ).rejects.toMatchObject({ code: "PT409" });
+  });
+});
 describe("permissões e RLS reais", () => {
   it("admin cria lead e auditoria com autor na mesma operação", async () => {
     const id = await createLead();

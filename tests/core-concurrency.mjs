@@ -208,6 +208,54 @@ try {
       lead.id === first.id ? 9 : 6,
     );
   }
+  await actor(b, users[0]);
+  const register = (db, phone) =>
+    one(
+      db,
+      "select public.save_client($1,null,null,'Cadastro TCP',$2,'','','',false) id",
+      [randomUUID(), phone],
+    );
+  await a.query("begin");
+  const client = await register(a, "(11) 90000-0001");
+  const collision = register(b, "11900000001");
+  const needsReview = assert.rejects(collision, /compartilhado/);
+  await commitAfterBlocking(collision);
+  await needsReview;
+  const alternative = await register(b, "11900000002");
+  const before = await one(
+    a,
+    "select revision,updated_at,status from public.leads where id=$1",
+    [first.id],
+  );
+  const link = (db, c) =>
+    db.query("select public.set_lead_client($1,$2,$3,0,true)", [
+      first.id,
+      before.revision,
+      c.id,
+    ]);
+  await a.query("begin");
+  await link(a, client);
+  const competing = link(b, alternative);
+  const staleLink = assert.rejects(competing, { code: "PT409" });
+  await commitAfterBlocking(competing);
+  await staleLink;
+  assert.deepEqual(
+    await one(
+      a,
+      "select revision,updated_at,status,client_id from public.leads where id=$1",
+      [first.id],
+    ),
+    { ...before, revision: before.revision + 1, client_id: client.id },
+  );
+  assert.equal(
+    (
+      await one(
+        a,
+        "select count(*)::int n from public.lead_events where action='CLIENT_LINKED'",
+      )
+    ).n,
+    1,
+  );
   await a.query("reset role");
   assert.deepEqual(
     await one(
@@ -217,7 +265,7 @@ try {
     { messages: 0, jobs: 0 },
   );
   console.log(
-    "PASS · criação e edição concorrentes, PT409, agendamento x fechamento nas duas ordens, transferência/RLS, ganho e perda, 15 eventos, zero mensagens e jobs.",
+    "PASS · criação e edição concorrentes, agenda x fechamento, transferência/RLS, telefone concorrente, vínculo concorrente PT409, 16 eventos de lead, zero mensagens e jobs.",
   );
 } finally {
   await Promise.allSettled([a.end(), b.end()]);

@@ -1,5 +1,17 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-05 · 16/12/2026 · somente local
+
+Base 0af815b. A migration 022 cria clientes, eventos administrativos, registro privado de operações e vínculo opcional em leads. Não altera a política de leitura de leads. A RLS da ficha consulta as oportunidades visíveis e restringe o histórico do cliente ao ADMIN. O vínculo atualiza a revisão via trigger da 020 e mantém os dados do atendimento. As operações validam ADMIN ativo antes de verificar pedidos anteriores.
+
+- PostgreSQL descartável em loopback, com barreira real entre duas sessões TCP. Duas grafias do mesmo telefone foram submetidas ao mesmo tempo. A segunda exigiu revisão. Dois clientes disputaram uma oportunidade já encerrada. Um vínculo foi registrado, o outro recebeu PT409. Data de fechamento e resultado foram preservados. Jornada acumulada com 16 eventos de lead, nenhuma mensagem ou job.
+- Banco em memória. Duas oportunidades do mesmo cliente com responsáveis distintos. Cada agente viu somente sua oportunidade, sem acesso à auditoria global. A transferência do último vínculo removeu o acesso anterior. Testes de inativação, grants, DML direto, duplicidade confirmada, repetição idempotente, revisão obsoleta, correção explícita do vínculo e falha forçada da auditoria.
+- Ações e interface com dados sintéticos. ADMIN obrigatório para escrita, validação dos campos, confirmação do vínculo, tratamento de falha de comunicação, escape de texto e isolamento dos controles do agente.
+
+Regressão local da CORE-05 com 730 testes aprovados em 36 arquivos. Lint, typecheck, build e format:check aprovados.
+
+Permanecem pendentes testes com sessão real e PostgREST em ambiente autorizado, revisão visual em dispositivos e aceite da equipe. Não houve validação remota, importação de dados reais ou ativação de mensageria.
+
 ## CORE-04 · 16/12/2026 · somente local
 
 Base a4cbeb0. A migration 021 cria a agenda, protegida pela visibilidade do lead e pela sessão ativa. Somente a RPC autenticada grava contatos e retornos. O bloqueio do lead precede a leitura da pendência. Autor, horário e vínculo são determinados no banco. A chave da operação é verificada dentro do escopo de autor e lead após verificar a autorização.

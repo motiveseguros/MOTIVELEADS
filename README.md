@@ -1,4 +1,18 @@
-# MOTIVE LEADS — CORE-04 local
+# MOTIVE LEADS — CORE-05 local
+
+## Clientes e oportunidades
+
+O ADMIN pode cadastrar um cliente antes ou depois da venda. Abra **Clientes** para buscar por nome, telefone ou e-mail. A ficha independe de canais externos. O cadastro pode ficar sem oportunidade e, nesse caso, somente a administração tem acesso.
+
+1. Na oportunidade, selecione **Vincular cliente**. A busca inicial usa o telefone do lead. Limpe a busca para procurar por outro contato.
+2. Revise a ficha existente ou selecione **Cadastrar cliente** para iniciar com os dados sugeridos pelo lead. Confira os contatos e confirme o vínculo separadamente. O responsável pela oportunidade passará a ver os dados da ficha.
+3. Para corrigir a associação, abra **Revisar vínculo** no lead, confirme a desvinculação e selecione o cliente correto. As duas fichas e o histórico permanecem. Isso também vale para vendas encerradas, sem reabertura ou mudança da data de fechamento.
+
+Cada lead tem no máximo um cliente. Um cliente pode reunir várias oportunidades. O funcionário consulta a ficha enquanto tiver ao menos uma oportunidade atribuída a ele. A lista, as contagens e o histórico de oportunidades respeitam a carteira atual. O histórico geral de vínculos é restrito ao ADMIN, com os dez últimos eventos na ficha.
+
+O telefone é comparado pelos dígitos informados, sem inferir DDI ou DDD. O e-mail é comparado sem distinguir maiúsculas. Em caso de coincidência, reveja os cadastros. Se for a mesma pessoa, use a ficha existente. Para pessoas diferentes com contato compartilhado, confirme explicitamente essa situação ao salvar. Não há fusão ou exclusão automática. As correções de contato na ficha central não alteram os dados originais dos leads e vice-versa.
+
+A migration 022 existe somente na linha local do CRM. Não importa contatos, não associa leads antigos por aproximação e não depende de transporte externo.
 
 ## Agenda, lembretes e retornos
 
