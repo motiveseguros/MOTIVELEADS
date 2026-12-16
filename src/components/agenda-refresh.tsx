@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-// Only mounted on the dashboard and agenda. Never refresh an open edit form.
+// Only for read-only lists, dashboard and agenda. Never refresh an open edit form.
 export function AgendaRefresh() {
   const router = useRouter();
   useEffect(() => {

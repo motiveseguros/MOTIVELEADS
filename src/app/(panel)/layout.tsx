@@ -1,3 +1,4 @@
+import { NotificationBell } from "@/components/notification-bell";
 import { requireActor } from "@/lib/auth";
 import { Brand } from "@/components/brand";
 import { Navigation } from "@/components/navigation";
@@ -31,6 +32,7 @@ export default async function PanelLayout({
             <p className="mt-1 text-xs font-semibold">Motive Corretora</p>
           </div>
           <div className="account">
+            <NotificationBell />
             <AvailabilityBadge value={actor.employee.availability} />
             <div className="avatar">
               {actor.employee.name.slice(0, 2).toUpperCase()}

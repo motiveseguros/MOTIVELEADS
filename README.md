@@ -1,4 +1,14 @@
-# MOTIVE LEADS — CORE-06 local
+# MOTIVE LEADS — CORE-07 local
+
+## Notificações internas
+
+Abra o sino no topo do painel para ver **Todas as ativas** ou **Não lidas**. A central exibe 25 avisos por página. O contador e a lista atualizam a cada minuto com a aba visível e ao voltar para ela. A contagem não recarrega formulários de edição.
+
+- Quem recebe uma oportunidade distribuída vê o aviso até iniciar o atendimento ou perder a atribuição. Uma nova atribuição à mesma pessoa após transferência gera um aviso novo.
+- O responsável vê retornos pendentes de hoje e atrasados no horário de Brasília. Retornos sem responsável aparecem para os administradores. O vencimento muda a indicação para **Atrasado** e preserva a leitura. Reagendar gera outro aviso quando a nova data entrar no período.
+- **Marcar como lida** vale apenas para a sessão do usuário identificado, em todos os seus dispositivos. A leitura não inicia atendimento nem conclui retornos. Avisos resolvidos saem da central, e o histórico comercial permanece na ficha.
+
+A migration local 024 calcula avisos sobre oportunidades existentes, inclusive as anteriores à instalação. Apenas as leituras são gravadas. A central funciona sem WhatsApp, serviço de envio ou tarefas agendadas.
 
 ## Gestão e relatórios comerciais
 

@@ -44,6 +44,7 @@ const lead: Lead = {
   status: "NEW",
   name: "Cliente sintético",
   notes: "<script>inofensivo</script>",
+  assignment_revision: 0,
   client_id: null,
   creation_source: "MANUAL",
 };

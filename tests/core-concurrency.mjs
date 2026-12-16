@@ -280,7 +280,50 @@ try {
   assert.deepEqual((await one(b, report, [product])).rows, []);
   await actor(b, users[2]);
   assert.deepEqual((await one(b, report, [product])).rows, summary);
+  const alerts =
+    "select notice_key,read_at from public.commercial_notifications where lead_id=$1";
+  const acknowledge = "select public.mark_notification_read($1,$2)";
+  const third = await create(a, randomUUID());
+  await a.query("select public.assign_lead($1,$2,null)", [
+    third.id,
+    employees[2],
+  ]);
+  const notice = await one(b, alerts, [third.id]);
+  assert.equal(notice.read_at, null);
+  await actor(a, users[2]);
+  await a.query("begin");
+  await a.query(acknowledge, [third.id, notice.notice_key]);
+  const concurrentRead = b.query(acknowledge, [third.id, notice.notice_key]);
+  await commitAfterBlocking(concurrentRead);
+  await concurrentRead;
+  assert.ok((await one(b, alerts, [third.id])).read_at);
+  await actor(a, users[0]);
+  await a.query("begin");
+  await a.query("select public.assign_lead($1,$2,$3)", [
+    third.id,
+    employees[1],
+    employees[2],
+  ]);
+  const formerRead = b.query(acknowledge, [third.id, notice.notice_key]);
+  const denied = assert.rejects(formerRead, { code: "PT409" });
+  await commitAfterBlocking(formerRead);
+  await denied;
+  assert.equal(await one(b, alerts, [third.id]), undefined);
+  await actor(b, users[1]);
+  const transferred = await one(b, alerts, [third.id]);
+  assert.notEqual(transferred.notice_key, notice.notice_key);
+  assert.equal(transferred.read_at, null);
   await a.query("reset role");
+  assert.equal(
+    (
+      await one(
+        a,
+        "select count(*)::int n from app_private.notification_reads where lead_id=$1",
+        [third.id],
+      )
+    ).n,
+    1,
+  );
   assert.deepEqual(
     await one(
       a,
@@ -289,7 +332,7 @@ try {
     { messages: 0, jobs: 0 },
   );
   console.log(
-    "PASS · criação e edição concorrentes, agenda x fechamento, transferência/RLS, telefone concorrente, vínculo concorrente PT409, 16 eventos de lead, relatório conciliado (1 ganho, 1 perda, 1 retorno), zero mensagens e jobs.",
+    "PASS · criação e edição concorrentes, agenda x fechamento, transferência/RLS, telefone e vínculo concorrentes, relatório conciliado, leitura concorrente sem duplicação, transferência bloqueia leitura antiga, zero mensagens e jobs.",
   );
 } finally {
   await Promise.allSettled([a.end(), b.end()]);

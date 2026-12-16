@@ -939,6 +939,221 @@ describe("CORE-06 · relatórios sob RLS", () => {
     ).toMatchObject({ prosecdef: false, provolatile: "s" });
   });
 });
+describe("CORE-07 · notificações internas", () => {
+  const list =
+    "select * from public.commercial_notifications where lead_id=$1 order by kind";
+  const read = "select public.mark_notification_read($1,$2)";
+  const activity =
+    "select public.record_lead_activity($1,$2,$3,'Contato',$4,$5,$6)";
+  const notices = async (id: string, user = agentId) =>
+    (
+      await asUser<{
+        kind: string;
+        notice_key: string;
+        read_at: Date | null;
+        overdue: boolean;
+      }>(user, list, [id])
+    ).rows;
+  const schedule = async (id: string) => {
+    await admin(activity, [
+      id,
+      randomUUID(),
+      "SCHEDULE",
+      "2099-02-03T12:00",
+      null,
+      null,
+    ]);
+    return (
+      await admin<{ id: string }>(
+        "select id from public.lead_followups where lead_id=$1",
+        [id],
+      )
+    ).rows[0].id;
+  };
+  const overdue = async (id: string) =>
+    db.query(
+      "update public.lead_followups set due_at=now()-interval '1 minute' where id=$1",
+      [id],
+    );
+  it("somente o destinatário recebe a atribuição e a leitura é idempotente", async () => {
+    const id = await createLead();
+    await assign(id);
+    const first = await notices(id);
+    expect(first).toMatchObject([{ kind: "ASSIGNMENT", read_at: null }]);
+    expect(await notices(id, adminId)).toHaveLength(0);
+    expect(await notices(id, otherId)).toHaveLength(0);
+    const key = first[0].notice_key;
+    await expect(asUser(otherId, read, [id, key])).rejects.toMatchObject({
+      code: "PT409",
+    });
+    await expect(admin(read, [id, key])).rejects.toMatchObject({
+      code: "PT409",
+    });
+    await agent(read, [id, key]);
+    const marked = await notices(id);
+    expect(marked[0].read_at).toBeInstanceOf(Date);
+    await agent(read, [id, key]);
+    expect(await notices(id)).toEqual(marked);
+    expect(
+      (
+        await admin("select status,revision from public.leads where id=$1", [
+          id,
+        ])
+      ).rows,
+    ).toEqual([{ status: "ASSIGNED", revision: 1 }]);
+    expect(
+      (await admin("select * from public.lead_events where lead_id=$1", [id]))
+        .rows,
+    ).toHaveLength(2);
+    await agent("select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')", [
+      id,
+    ]);
+    expect(await notices(id)).toHaveLength(0);
+    await expect(agent(read, [id, key])).rejects.toMatchObject({
+      code: "PT409",
+    });
+  });
+  it("edição não duplica o aviso e nova atribuição ao mesmo funcionário tem nova identidade", async () => {
+    const id = await createLead();
+    await assign(id);
+    const key = (await notices(id))[0].notice_key;
+    await agent(read, [id, key]);
+    await admin(
+      "select public.edit_lead($1,1,'Nome novo','11912345678','','','',$2,'')",
+      [id, product],
+    );
+    expect(await notices(id)).toMatchObject([
+      { lead_name: "Nome novo", notice_key: key, read_at: expect.any(Date) },
+    ]);
+    await assign(id, otherEmployee, agentEmployee);
+    expect(await notices(id)).toHaveLength(0);
+    expect(
+      (
+        await agent(
+          "select * from app_private.notification_reads where lead_id=$1",
+          [id],
+        )
+      ).rows,
+    ).toHaveLength(0);
+    expect(await notices(id, otherId)).toMatchObject([{ read_at: null }]);
+    await assign(id, agentEmployee, otherEmployee);
+    const again = await notices(id);
+    expect(again).toHaveLength(1);
+    expect(again[0].read_at).toBeNull();
+    expect(again[0].notice_key).not.toBe(key);
+    await expect(agent(read, [id, key])).rejects.toMatchObject({
+      code: "PT409",
+    });
+  });
+  it("pendência sem responsável fica com ADMIN, depois acompanha a transferência", async () => {
+    const id = await createLead(),
+      f = await schedule(id);
+    expect(await notices(id, adminId)).toHaveLength(0);
+    await overdue(f);
+    const initial = await notices(id, adminId);
+    expect(initial).toMatchObject([{ kind: "FOLLOWUP", overdue: true }]);
+    await admin(read, [id, initial[0].notice_key]);
+    await assign(id);
+    expect(await notices(id, adminId)).toHaveLength(0);
+    const current = await notices(id);
+    expect(current).toMatchObject([
+      { kind: "ASSIGNMENT" },
+      { kind: "FOLLOWUP", read_at: null },
+    ]);
+    await agent(read, [id, current[1].notice_key]);
+    await assign(id, otherEmployee, agentEmployee);
+    expect(await notices(id)).toHaveLength(0);
+    expect(await notices(id, otherId)).toMatchObject([
+      { kind: "ASSIGNMENT" },
+      { kind: "FOLLOWUP", read_at: null },
+    ]);
+    await expect(
+      agent(read, [id, current[1].notice_key]),
+    ).rejects.toMatchObject({ code: "PT409" });
+  });
+  it.each(["COMPLETE", "CANCEL"])(
+    "lembrete único do dia até o atraso, reagendamento e %s",
+    async (action) => {
+      const id = await createLead();
+      await assign(id);
+      await agent(
+        "select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')",
+        [id],
+      );
+      const f = await schedule(id);
+      await db.query(
+        "update public.lead_followups set due_at=((now() at time zone 'America/Sao_Paulo')::date+1)::timestamp at time zone 'America/Sao_Paulo' where id=$1",
+        [f],
+      );
+      expect(await notices(id)).toHaveLength(0);
+      await db.query(
+        "update public.lead_followups set due_at=due_at-interval '1 microsecond' where id=$1",
+        [f],
+      );
+      const first = await notices(id);
+      expect(first).toMatchObject([{ kind: "FOLLOWUP", overdue: false }]);
+      await agent(read, [id, first[0].notice_key]);
+      await overdue(f);
+      expect(await notices(id)).toMatchObject([
+        {
+          overdue: true,
+          read_at: expect.any(Date),
+          notice_key: first[0].notice_key,
+        },
+      ]);
+      await agent(activity, [
+        id,
+        randomUUID(),
+        "RESCHEDULE",
+        "2099-02-05T10:00",
+        f,
+        0,
+      ]);
+      expect(await notices(id)).toHaveLength(0);
+      await overdue(f);
+      const next = await notices(id);
+      expect(next[0].read_at).toBeNull();
+      expect(next[0].notice_key).not.toBe(first[0].notice_key);
+      await expect(
+        agent(read, [id, first[0].notice_key]),
+      ).rejects.toMatchObject({ code: "PT409" });
+      await agent(activity, [id, randomUUID(), action, null, f, 1]);
+      expect(await notices(id)).toHaveLength(0);
+      await expect(agent(read, [id, next[0].notice_key])).rejects.toMatchObject(
+        { code: "PT409" },
+      );
+    },
+  );
+  it("sem escrita direta, chave inventada, inativos, anon ou serviço", async () => {
+    const id = await createLead();
+    await assign(id);
+    await expect(agent(read, [id, "A:9999"])).rejects.toMatchObject({
+      code: "PT409",
+    });
+    await expect(
+      agent(
+        "insert into app_private.notification_reads(profile_id,lead_id,notice_key) values($1,$2,'A:1')",
+        [agentId, id],
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    for (const role of ["anon", "service_role"])
+      expect(
+        (
+          await db.query(
+            "select has_function_privilege($1,'public.mark_notification_read(uuid,text)','EXECUTE') rpc, has_table_privilege($1,'public.commercial_notifications','SELECT') permitted",
+            [role],
+          )
+        ).rows,
+      ).toEqual([{ rpc: false, permitted: false }]);
+    await db.query("update public.employees set active=false where id=$1", [
+      agentEmployee,
+    ]);
+    expect(await notices(id)).toHaveLength(0);
+    await expect(agent(read, [id, "A:1"])).rejects.toMatchObject({
+      code: "42501",
+    });
+  });
+});
 describe("permissões e RLS reais", () => {
   it("admin cria lead e auditoria com autor na mesma operação", async () => {
     const id = await createLead();

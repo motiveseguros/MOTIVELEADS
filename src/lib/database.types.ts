@@ -32,6 +32,7 @@ import type {
   IntakeStep,
 } from "@/domain/whatsapp-intake";
 import type {
+  CommercialNotification,
   Client,
   ClientEvent,
   Profile,
@@ -87,6 +88,10 @@ export interface Database {
       lead_events: Table<LeadEvent>;
     };
     Views: {
+      commercial_notifications: {
+        Row: { [K in keyof CommercialNotification]: CommercialNotification[K] };
+        Relationships: [];
+      };
       followup_agenda: { Row: Appointment; Relationships: [] };
       message_timeline: {
         Row: { [K in keyof Message]: Message[K] } & { timeline_at: string };
@@ -98,6 +103,10 @@ export interface Database {
       };
     };
     Functions: {
+      mark_notification_read: Fn<
+        { p_lead_id: string; p_notice_key: string },
+        undefined
+      >;
       commercial_report: Fn<
         {
           p_start: string;

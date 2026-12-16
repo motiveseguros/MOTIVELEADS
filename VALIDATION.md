@@ -1,5 +1,16 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-07 · 16/12/2026 · somente local
+
+Passaram lint, typecheck, build, format:check e os 767 testes Vitest em 38 arquivos, além da jornada CORE em PostgreSQL nativo.
+
+Base 3f737c9. A migration 024 usa uma view SECURITY INVOKER para atribuições e retornos. Há um registro de leitura por perfil, lead e chave de aviso, com RLS e sem gravação direta pelos papéis da API. A RPC mark_notification_read deriva o perfil da sessão e bloqueia o lead antes de validar a chave vigente. O contador privado retorna apenas o total. Falha de consulta não é tratada como zero.
+
+- PostgreSQL nativo em loopback com sessões TCP independentes e confirmação do bloqueio intermediário. Duas leituras concorrentes geraram um único registro. A leitura antiga aguardou a transferência e recebeu PT409. O novo responsável viu o aviso sem leitura. A jornada terminou sem mensagens ou jobs.
+- Banco local com PGlite. Seis casos adicionados cobrem autorização, inativos, escrita direta, idempotência, atendimento iniciado, edição, reatribuição ao mesmo funcionário, mudança de dia em Brasília, retornos sem responsável, vencimento, reagendamento e resolução.
+- Sete casos de interface renderizada, ações e rota com dependências simuladas. Cobertura de sessão, destinatário forjado, chave inválida, conflito, contagem privada, filtragem, paginação, texto escapado e estado vazio.
+- Ainda pendentes a validação visual em navegador, atualização temporizada e homologação com Auth/PostgREST reais. Nenhuma aplicação remota da 024, publicação ou integração externa.
+
 ## CORE-06 · 16/12/2026 · somente local
 
 Base 395abcb. A 023 define commercial_report como STABLE e SECURITY INVOKER com search_path vazio, execução restrita ao papel authenticated e verificação de sessão ativa. A consulta agrega os fatos por funcionário e produto em um único resultado JSON, evitando truncamento por paginação de linhas da API. O servidor valida o formato, agrupa e calcula totais antes de paginar.

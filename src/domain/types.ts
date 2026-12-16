@@ -68,7 +68,17 @@ export interface ClientEvent {
   shared_contact_confirmed: boolean;
   created_at: string;
 }
+export interface CommercialNotification {
+  lead_id: string;
+  lead_name: string;
+  kind: "ASSIGNMENT" | "FOLLOWUP";
+  notice_key: string;
+  event_at: string;
+  overdue: boolean;
+  read_at: string | null;
+}
 export interface Lead {
+  assignment_revision: number;
   client_id: string | null;
   revision: number;
   creation_source: "MANUAL" | "WHATSAPP_INTAKE";
