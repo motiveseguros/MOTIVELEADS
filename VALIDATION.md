@@ -1,5 +1,9 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-08 · 16/12/2026 · somente local
+
+Base f422c77. Passaram 769 testes em 39 arquivos, lint, typecheck, build, jornada PostgreSQL e formatação. Os dois novos testes verificam paginação de especialidades com limite inferior ao solicitado e rejeição de uma consulta parcial. A prova local com PostgREST 14.18, PostgreSQL 17.11, Chrome e autenticação simulada está descrita no [registro de aceite](CORE_08_ACCEPTANCE.md). O aceite comercial permanece pendente.
+
 ## CORE-07 · 16/12/2026 · somente local
 
 Passaram lint, typecheck, build, format:check e os 767 testes Vitest em 38 arquivos, além da jornada CORE em PostgreSQL nativo.

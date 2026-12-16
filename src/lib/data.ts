@@ -1,21 +1,63 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import type { LeadStatus } from "@/domain/types";
+
+// PostgREST may return fewer rows than the requested range.
+async function allRows<T>(
+  load: (
+    start: number,
+    end: number,
+  ) => PromiseLike<{ data: T[] | null; count: number | null; error: unknown }>,
+) {
+  const rows: T[] = [];
+  let total: number | undefined;
+  do {
+    const { data, count, error } = await load(rows.length, rows.length + 499);
+    if (
+      error ||
+      !data ||
+      count === null ||
+      (total !== undefined && count !== total) ||
+      (!data.length && rows.length < count)
+    )
+      throw Error("Falha ao carregar a lista completa. Atualize a página.");
+    total = count;
+    rows.push(...data);
+  } while (rows.length < total);
+  return rows;
+}
 export async function catalog() {
   const db = await createClient();
-  const { data, error } = await db.from("products").select("*").order("name");
-  if (error) throw new Error("Falha ao carregar produtos.");
-  return data;
+  return allRows((start, end) =>
+    db
+      .from("products")
+      .select("*", { count: "exact" })
+      .order("name")
+      .order("id")
+      .range(start, end),
+  );
 }
 export async function team() {
   const db = await createClient();
   const [employees, specialties] = await Promise.all([
-    db.from("employees").select("*").order("name"),
-    db.from("employee_products").select("*"),
+    allRows((start, end) =>
+      db
+        .from("employees")
+        .select("*", { count: "exact" })
+        .order("name")
+        .order("id")
+        .range(start, end),
+    ),
+    allRows((start, end) =>
+      db
+        .from("employee_products")
+        .select("*", { count: "exact" })
+        .order("employee_id")
+        .order("product_id")
+        .range(start, end),
+    ),
   ]);
-  if (employees.error || specialties.error)
-    throw new Error("Falha ao carregar funcionários.");
-  return { employees: employees.data, specialties: specialties.data };
+  return { employees, specialties };
 }
 export async function listLeads(
   page: number,

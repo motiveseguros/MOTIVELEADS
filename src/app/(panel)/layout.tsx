@@ -22,7 +22,7 @@ export default async function PanelLayout({
         <div className="sidebar-footer">
           Motive Corretora
           <br />
-          <span>Operação interna · Fase 02A</span>
+          <span>Operação comercial</span>
         </div>
       </aside>
       <div className="shell">

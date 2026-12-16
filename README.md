@@ -1,4 +1,8 @@
-# MOTIVE LEADS — CORE-07 local
+# MOTIVE LEADS — CORE-08 local
+
+## Aceite comercial
+
+O [roteiro de aceite](CORE_08_ACCEPTANCE.md) registra as provas locais, as limitações e as decisões pendentes. A operação comercial pode ser ensaiada com dados sintéticos sem credenciais de mensageria. Mantenha a distribuição manual. A central de notificações e a agenda funcionam dentro do CRM.
 
 ## Notificações internas
 
