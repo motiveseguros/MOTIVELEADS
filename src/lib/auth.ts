@@ -7,15 +7,26 @@ import type { Actor } from "@/domain/types";
 export const requireActor = cache(async (): Promise<Actor> => {
   if (!isConfigured()) redirect("/login");
   const db = await createClient();
+  const unavailable = () => redirect("/login?unavailable=1");
   const {
     data: { user },
     error,
-  } = await db.auth.getUser();
+  } = await db.auth.getUser().catch(unavailable);
+  if (
+    error &&
+    (error.name === "AuthRetryableFetchError" ||
+      (error.status ?? 0) >= 500 ||
+      error.status === 429)
+  )
+    unavailable();
   if (error || !user) redirect("/login");
-  const [{ data: profile }, { data: employee }] = await Promise.all([
-    db.from("profiles").select("*").eq("id", user.id).single(),
-    db.from("employees").select("*").eq("profile_id", user.id).single(),
-  ]);
+  const [profileResult, employeeResult] = await Promise.all([
+    db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    db.from("employees").select("*").eq("profile_id", user.id).maybeSingle(),
+  ]).catch(unavailable);
+  if (profileResult.error || employeeResult.error) unavailable();
+  const profile = profileResult.data,
+    employee = employeeResult.data;
   if (!profile || !employee?.active) redirect("/login?disabled=1");
   return { profile, employee };
 });

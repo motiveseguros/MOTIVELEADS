@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { setTimeout as wait } from "node:timers/promises";
+import { Client } from "pg";
+
+const url = new URL(process.env.CORE_TEST_DATABASE_URL || "about:blank");
+if (
+  url.protocol !== "postgresql:" ||
+  url.hostname !== "127.0.0.1" ||
+  !url.port ||
+  url.search ||
+  url.hash ||
+  !/^\/motive_core_test_[a-z0-9_]+$/.test(url.pathname)
+)
+  throw Error(
+    "Use um banco CORE descartável vazio em 127.0.0.1 com porta explícita.",
+  );
+const options = {
+  host: "127.0.0.1",
+  port: Number(url.port),
+  database: url.pathname.slice(1),
+  user: decodeURIComponent(url.username),
+  password: decodeURIComponent(url.password),
+  ssl: false,
+  statement_timeout: 8000,
+};
+const a = new Client(options),
+  b = new Client(options);
+async function actor(db, id) {
+  await db.query("set role authenticated");
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
+}
+const one = async (db, sql, args = []) => (await db.query(sql, args)).rows[0];
+try {
+  await a.connect();
+  await b.connect();
+  assert.equal(
+    (
+      await one(
+        a,
+        "select count(*) n from pg_class where relnamespace='public'::regnamespace",
+      )
+    ).n,
+    "0",
+  );
+  await a.query(
+    "create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated;",
+  );
+  for (const f of (await readdir("supabase/migrations")).sort())
+    await a.query(await readFile("supabase/migrations/" + f, "utf8"));
+  const product = (
+    await one(a, "select id from public.products where active limit 1")
+  ).id;
+  const users = [randomUUID(), randomUUID(), randomUUID()],
+    employees = [];
+  for (const [i, user] of users.entries()) {
+    await a.query("insert into auth.users values($1)", [user]);
+    employees.push(
+      (
+        await one(
+          a,
+          "select public.provision_employee($1,'Equipe teste',$2,'',$3,$4) id",
+          [user, user + "@example.com", [product], i === 0 ? "ADMIN" : "AGENT"],
+        )
+      ).id,
+    );
+  }
+  await actor(a, users[0]);
+  await actor(b, users[0]);
+  const create = (db, key) =>
+    one(
+      db,
+      "select public.create_lead_once($1,'Teste CORE','+55 (11) 90000-0000','','','',$2,'') id",
+      [key, product],
+    );
+  const key = randomUUID();
+  await a.query("begin");
+  const first = await create(a, key);
+  const pending = create(b, key);
+  try {
+    const deadline = Date.now() + 3000;
+    while (
+      !(
+        await one(
+          a,
+          "select pg_backend_pid()=any(pg_blocking_pids($1)) waiting",
+          [b.processID],
+        )
+      ).waiting
+    ) {
+      assert.ok(Date.now() < deadline, "Sem sobreposição comprovada");
+      await wait(10);
+    }
+    await a.query("commit");
+  } catch (error) {
+    await a.query("rollback");
+    await pending.catch(() => {});
+    throw error;
+  }
+  assert.deepEqual(await pending, first);
+  assert.deepEqual(await create(b, key), first);
+  assert.deepEqual(
+    await one(
+      a,
+      "select (select count(*)::int from public.leads) leads, count(*)::int events from public.lead_events where action='CREATED'",
+    ),
+    { leads: 1, events: 1 },
+  );
+  const second = await create(b, randomUUID());
+  assert.notEqual(first.id, second.id);
+  for (const [lead, end] of [
+    [first, "CLOSED_WON"],
+    [second, "CLOSED_LOST"],
+  ]) {
+    await a.query("select public.assign_lead($1,$2,null)", [
+      lead.id,
+      employees[1],
+    ]);
+    await actor(b, users[1]);
+    await b.query(
+      "select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')",
+      [lead.id],
+    );
+    await a.query("select public.assign_lead($1,$2,$3)", [
+      lead.id,
+      employees[2],
+      employees[1],
+    ]);
+    assert.equal(
+      await one(b, "select id from public.leads where id=$1", [lead.id]),
+      undefined,
+    );
+    await actor(b, users[2]);
+    await b.query(
+      "select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')",
+      [lead.id],
+    );
+    await b.query("select public.transition_lead($1,$2,'IN_PROGRESS')", [
+      lead.id,
+      end,
+    ]);
+    assert.equal(
+      (await one(a, "select status from public.leads where id=$1", [lead.id]))
+        .status,
+      end,
+    );
+    assert.equal(
+      (
+        await one(
+          a,
+          "select count(*)::int n from public.lead_events where lead_id=$1",
+          [lead.id],
+        )
+      ).n,
+      6,
+    );
+  }
+  await a.query("reset role");
+  assert.deepEqual(
+    await one(
+      a,
+      "select (select count(*)::int from public.messages) messages, (select count(*)::int from public.whatsapp_outbound_jobs) jobs",
+    ),
+    { messages: 0, jobs: 0 },
+  );
+  console.log(
+    "PASS · concorrência TCP comprovada, repetição após commit, 2 oportunidades, transferência/RLS, ganho e perda, 12 eventos, zero mensagens e jobs.",
+  );
+} finally {
+  await Promise.allSettled([a.end(), b.end()]);
+}

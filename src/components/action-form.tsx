@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { LoaderCircle } from "lucide-react";
 import type { ActionState } from "@/domain/validation";
@@ -33,16 +33,25 @@ export function ActionForm({
   label = "Salvar",
   className = "",
   destructive = false,
+  requestId,
 }: {
   action: FormAction;
   children: ReactNode;
   label?: string;
   className?: string;
   destructive?: boolean;
+  requestId?: string;
 }) {
+  // Keep one identity and the typed fields across failed submissions.
+  const [operation] = useState(requestId);
   const [state, formAction] = useActionState(action, {});
   return (
-    <form action={formAction} className={"space-y-4 " + className}>
+    <form
+      action={formAction}
+      onReset={operation ? (event) => event.preventDefault() : undefined}
+      className={"space-y-4 " + className}
+    >
+      {operation && <input type="hidden" name="request_id" value={operation} />}
       {children}
       <div aria-live="polite">
         {state.error && (

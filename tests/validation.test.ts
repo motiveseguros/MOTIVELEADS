@@ -21,6 +21,10 @@ describe("validação de entradas no servidor", () => {
   });
   it.each([
     { phone: "abc" },
+    { phone: "--------" },
+    { phone: "(  ) (  )" },
+    { phone: "1234-567" },
+    { phone: "+1234567890123456" },
     { email: "invalido" },
     { product_id: "x" },
     { notes: "x".repeat(5001) },

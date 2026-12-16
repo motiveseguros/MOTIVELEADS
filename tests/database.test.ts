@@ -79,6 +79,87 @@ beforeEach(async () => {
 afterAll(async () => {
   await db.close();
 });
+describe("cadastro manual CORE-02", () => {
+  const sql = "select public.create_lead_once($1,'Lead', $2,'','','',$3,'') id";
+  it.each([
+    "--------",
+    "        ",
+    "(())(())",
+    "1234-567",
+    "+1234567890123456",
+  ])("recusa %s inclusive pela RPC anterior", async (phone) => {
+    await expect(
+      admin("select public.create_lead('Lead',$1,'','','',$2,'')", [
+        phone,
+        product,
+      ]),
+    ).rejects.toThrow("telefone");
+    await expect(admin(sql, [randomUUID(), phone, product])).rejects.toThrow(
+      "telefone",
+    );
+  });
+  it("diferencia repetição, conflito e nova oportunidade", async () => {
+    const key = randomUUID(),
+      phone = "+55 (11) 90000-0000";
+    const create = (id: string) =>
+      admin<{ id: string }>(sql, [id, phone, product]).then(
+        (r) => r.rows[0].id,
+      );
+    const first = await create(key);
+    expect(await create(key)).toBe(first);
+    await expect(admin(sql, [key, "22222222", product])).rejects.toMatchObject({
+      code: "PT409",
+    });
+    expect(await create(randomUUID())).not.toBe(first);
+    expect(
+      (
+        await admin("select id from public.lead_events where lead_id=$1", [
+          first,
+        ])
+      ).rows,
+    ).toHaveLength(1);
+  });
+  it("restringe operação ao administrador e registro interno ao banco", async () => {
+    await expect(
+      agent(sql, [randomUUID(), "22222222", product]),
+    ).rejects.toThrow("administrativo");
+    await expect(
+      admin("select * from app_private.lead_requests"),
+    ).rejects.toThrow();
+    for (const role of ["anon", "service_role"]) {
+      expect(
+        (
+          await db.query(
+            "select has_function_privilege($1,'public.create_lead_once(uuid,text,text,text,text,text,uuid,text)','EXECUTE') ok",
+            [role],
+          )
+        ).rows[0],
+      ).toEqual({ ok: false });
+    }
+  });
+  it("falha no registro da chave desfaz lead e histórico", async () => {
+    const counts = async () =>
+      (
+        await db.query(
+          "select (select count(*) from public.leads) leads,(select count(*) from public.lead_events) events,(select count(*) from app_private.lead_requests) keys",
+        )
+      ).rows;
+    const before = await counts();
+    await db.exec(
+      "alter table app_private.lead_requests add constraint force_rollback check(false) not valid",
+    );
+    try {
+      await expect(
+        admin(sql, [randomUUID(), "22222222", product]),
+      ).rejects.toThrow("force_rollback");
+    } finally {
+      await db.exec(
+        "alter table app_private.lead_requests drop constraint force_rollback",
+      );
+    }
+    expect(await counts()).toEqual(before);
+  });
+});
 describe("permissões e RLS reais", () => {
   it("admin cria lead e auditoria com autor na mesma operação", async () => {
     const id = await createLead();

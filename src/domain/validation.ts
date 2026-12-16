@@ -16,7 +16,11 @@ export const leadSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9 ()-]{8,25}$/, "Informe um telefone válido."),
+    .regex(/^\+?[0-9 ()-]{8,25}$/, "Informe um telefone válido.")
+    .refine(
+      (value) => /^[0-9]{8,15}$/.test(value.replace(/\D/g, "")),
+      "Informe um telefone com 8 a 15 dígitos.",
+    ),
   email: optionalEmail,
   city: z.string().trim().max(120),
   state: z
@@ -27,6 +31,7 @@ export const leadSchema = z.object({
   product_id: id,
   notes: z.string().max(5000),
 });
+export const manualLeadSchema = leadSchema.extend({ request_id: id });
 export const conversionSchema = leadSchema.extend({ conversation_id: id });
 export const employeeSchema = z.object({
   name,

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireActor, requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
-  leadSchema,
+  manualLeadSchema,
   assignmentSchema,
   transitionSchema,
   type ActionState,
@@ -14,22 +14,39 @@ export async function createLead(
   form: FormData,
 ): Promise<ActionState> {
   await requireAdmin();
-  const p = leadSchema.safeParse(Object.fromEntries(form));
+  const p = manualLeadSchema.safeParse(Object.fromEntries(form));
   if (!p.success) return { error: p.error.issues[0].message };
   const d = p.data;
   const db = await createClient();
-  const { data, error } = await db.rpc("create_lead", {
-    p_name: d.name,
-    p_phone: d.phone,
-    p_email: d.email,
-    p_city: d.city,
-    p_state: d.state,
-    p_product_id: d.product_id,
-    p_notes: d.notes,
-  });
-  if (error) return result(error);
+  const uncertain = {
+    error:
+      "Não foi possível confirmar o cadastro. Reenvie os mesmos dados neste formulário ou consulte a lista de leads.",
+  };
+  let leadId: string;
+  try {
+    const { data, error } = await db.rpc("create_lead_once", {
+      p_request_id: d.request_id,
+      p_name: d.name,
+      p_phone: d.phone,
+      p_email: d.email,
+      p_city: d.city,
+      p_state: d.state,
+      p_product_id: d.product_id,
+      p_notes: d.notes,
+    });
+    if (error?.code === "PT409")
+      return {
+        error:
+          "Este cadastro já foi concluído com outros dados. Confira a lista de leads antes de iniciar outra oportunidade.",
+      };
+    if (error?.code) return result(error);
+    if (error || !data) return uncertain;
+    leadId = data;
+  } catch {
+    return uncertain;
+  }
   result(null);
-  redirect("/leads/" + data);
+  redirect("/leads/" + leadId);
 }
 export async function assignLead(
   _: ActionState,

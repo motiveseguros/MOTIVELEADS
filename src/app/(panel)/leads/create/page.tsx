@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requireActor } from "@/lib/auth";
@@ -23,7 +24,11 @@ export default async function CreateLead() {
       />
       <section className="panel max-w-3xl">
         <div className="panel-body">
-          <ActionForm action={createLead} label="Criar oportunidade">
+          <ActionForm
+            action={createLead}
+            label="Criar oportunidade"
+            requestId={randomUUID()}
+          >
             <div className="form-grid">
               <Field
                 label="Nome completo *"
@@ -33,7 +38,7 @@ export default async function CreateLead() {
                 maxLength={120}
               />
               <Field
-                label="Telefone *"
+                label="Telefone * (8 a 15 dígitos)"
                 name="phone"
                 type="tel"
                 required

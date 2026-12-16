@@ -159,6 +159,12 @@ export interface Database {
         },
         string
       >;
+      create_lead_once: Fn<
+        Database["public"]["Functions"]["create_lead"]["Args"] & {
+          p_request_id: string;
+        },
+        string
+      >;
       create_lead: Fn<
         {
           p_name: string;

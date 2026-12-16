@@ -7,9 +7,9 @@ import { LockKeyhole } from "lucide-react";
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ disabled?: string }>;
+  searchParams: Promise<{ disabled?: string; unavailable?: string }>;
 }) {
-  const { disabled } = await searchParams;
+  const { disabled, unavailable } = await searchParams;
   const configured = isConfigured();
   return (
     <main className="login-shell">
@@ -36,10 +36,17 @@ export default async function Login({
           <p className="eyebrow">ACESSO INTERNO</p>
           <h2>Bem-vindo à operação.</h2>
           <p className="muted">Entre com seu acesso da Motive.</p>
-          {disabled && (
-            <p className="notice error mt-6">
-              Seu acesso não está ativo. Procure o administrador.
+          {unavailable ? (
+            <p role="alert" className="notice error mt-6">
+              Não foi possível verificar seu acesso agora. Tente novamente em
+              instantes.
             </p>
+          ) : (
+            disabled && (
+              <p className="notice error mt-6">
+                Seu acesso não está ativo. Procure o administrador.
+              </p>
+            )
           )}
           {configured ? (
             <ActionForm action={login} label="Entrar na central">

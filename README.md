@@ -1,4 +1,14 @@
-# MOTIVE LEADS — Fase 03B2B2: entrega WhatsApp pendente
+# MOTIVE LEADS — CORE-02 local
+
+## Cadastro comercial independente
+
+A migration local 019 parte de 001–017. A 018 permanece reservada ao checkpoint separado de coexistência. Rever a ordem e a compatibilidade antes de qualquer integração futura. Esta cópia não requer credenciais de mensageria.
+
+O cadastro manual aceita 8–15 dígitos com espaços, parênteses, hífens e sinal de mais inicial. A função compartilhada de criação valida novos cadastros, inclusive conversão manual. Nenhuma ficha existente é reescrita. Formato não comprova titularidade.
+
+Cada formulário aberto tem uma chave. Em falha de confirmação, mantenha a tela aberta e reenvie os mesmos dados. A RPC `create_lead_once` vincula chave, ADMIN e resumo do conteúdo ao lead na transação do histórico. Dados divergentes dão conflito PT409. Reabrir a tela inicia outra operação, inclusive para o mesmo telefone. Confira a lista antes de recadastrar. A RPC anterior continua disponível por compatibilidade e não oferece deduplicação a clientes legados.
+
+Falhas temporárias na leitura do perfil ou funcionário bloqueiam o acesso com orientação para tentar novamente. Uma consulta bem-sucedida sem vínculo ativo mantém o aviso de acesso inativo.
 
 ## Conflito de revisão do handoff — correção local, 06/12/2026
 
@@ -365,7 +375,9 @@ Leitura usa RLS; escrita direta em tabelas é revogada para anon/authenticated, 
 
 Atribuição e transição bloqueiam o lead com FOR UPDATE; atribuição também bloqueia o funcionário. A página envia o responsável/status esperado para detectar operações feitas sobre dados desatualizados. O trigger de auditoria participa da mesma transação: não há atribuição sem histórico nem histórico de uma atribuição abortada.
 
-O provisionamento de usuário Auth e funcionário cruza duas APIs e não pode ser uma única transação PostgreSQL. A criação de profile/employee/especialidades é atômica; falhas provocam tentativa de exclusão compensatória do novo Auth user. Falhas de compensação exigem reconciliação operacional.
+O cadastro cruza Auth e banco. Perfil, funcionário e especialidades são atômicos. A compensação automática só tenta remover o UUID recém-criado após rejeição SQL conhecida e leitura confirmando ausência do perfil. Em resposta incerta, preserva o acesso e verifica perfil AGENT e funcionário ativo pelo mesmo UUID e e-mail.
+
+**Reconciliação manual.** Em “Cadastro sem confirmação”, interrompa as tentativas. O administrador deve comparar Auth, profiles, employees e employee_products pelo UUID do novo acesso, conferir e-mail, papel e especialidades. Se tudo corresponder, atualizar Equipe. Sem perfil, o usuário não recebe permissão comercial. Se houver divergência, indisponibilidade ou acesso órfão, preservar evidência restrita e pedir revisão administrativa antes de reparar ou remover qualquer registro. Nunca registrar senhas ou repetir às cegas.
 
 ## Modelo de dados
 

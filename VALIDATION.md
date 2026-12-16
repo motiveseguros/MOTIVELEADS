@@ -1,5 +1,19 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-02 · 16/12/2026 · somente local
+
+Base 811dfe7, migrations 001–017 preservadas e 019 local. Sem 018 experimental. A branch phase-coexistence-local-review permanece em 9229485.
+
+- F01. Zod e PostgreSQL recusam entradas sem dígitos, com menos de 8 ou mais de 15. Cadastro internacional formatado aceito.
+- F03. Duas conexões TCP independentes, com bloqueio comprovado por pg_blocking_pids antes do commit. Mesmo pedido simultâneo e repetido após commit retornou o mesmo UUID com um lead e um CREATED. PGlite cobriu PT409 por divergência, autorização e rollback forçado ao gravar a chave.
+- F04. Testes com Auth e RPC simulados cobrem erro de criação, rejeição confirmada, compensação malsucedida, leitura inconclusiva, perfil inesperado e perda de resposta após commit. Sem credenciais reais. Reconciliação no README.
+- F07. Testes com sessão simulada distinguem inatividade, falha temporária nas consultas e acesso válido.
+- Jornada SQL. Duas oportunidades legítimas de mesmo telefone, atribuição, início, transferência, perda de acesso do primeiro agente, novo atendimento, ganho e perda. Doze eventos, nenhuma mensagem ou job. Perfis e claims sintéticos.
+
+Para reproduzir a prova nativa, usar cluster PostgreSQL descartável sem papéis da aplicação, com banco vazio de nome motive_core_test_ seguido de sufixo alfanumérico minúsculo. Definir CORE_TEST_DATABASE_URL com host literal 127.0.0.1 e porta explícita, sem parâmetros. Executar `pnpm test:core:concurrency`. O teste cria objetos e dados apenas nesse ambiente local descartável.
+
+Regressão local com 677 testes em 33 arquivos, lint, typecheck e build aprovados. A primeira checagem de formatação apontou validation.ts, formatado com Prettier. Nenhuma prova de navegador autenticado ou de Auth/PostgREST remoto nesta rodada. A chave protege repetições da mesma operação, sem deduplicar novos formulários por telefone.
+
 ## Auditoria integral 017 — 06/12/2026
 
 Relatório: [AUDIT_MIGRATION017.md](AUDIT_MIGRATION017.md). SQL auditado SHA-256 `5880899ae71bb5e4c310f519818349559f6fc6e2fdc9cc3941f8ec5b7d50890a`. Comparação byte a byte das migrations 001–016 com 775a85c aprovada. Upgrade nativo local 016→017 preservou dados, ACLs, proprietários, OIDs, relações, constraints, policies e triggers; somente 13 códigos em oito corpos mudaram. Dois cenários TCP adicionais de mudança de identidade durante espera de begin responderam PT409, preservando auditoria e dispatch. Exit 0.

@@ -37,32 +37,81 @@ export async function createEmployee(
   });
   if (!p.success) return { error: p.error.issues[0].message };
   const d = p.data;
-  const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.createUser({
-    email: d.email,
-    password: d.password,
-    email_confirm: true,
-  });
-  if (error || !data.user)
-    return {
-      error:
-        "Não foi possível criar o acesso. Verifique se o e-mail já existe e a política de senha.",
-    };
-  const provision = await admin.rpc("provision_employee", {
-    p_profile_id: data.user.id,
-    p_name: d.name,
-    p_email: d.email,
-    p_phone: d.phone,
-    p_products: d.products,
-    p_role: "AGENT",
-  });
-  if (provision.error) {
-    const rollback = await admin.auth.admin.deleteUser(data.user.id);
-    if (rollback.error)
-      console.error("Reconciliation required for Auth user", data.user.id);
-    return {
-      error: "Cadastro não concluído. Verifique os produtos e tente novamente.",
-    };
+  const pending = {
+    error:
+      "Cadastro sem confirmação. Peça ao administrador para conferir o e-mail em Acessos e Equipe antes de repetir.",
+  };
+  let admin: ReturnType<typeof createAdminClient>;
+  let userId: string;
+  try {
+    admin = createAdminClient();
+    const { data, error } = await admin.auth.admin.createUser({
+      email: d.email,
+      password: d.password,
+      email_confirm: true,
+    });
+    if (error && error.status && error.status >= 400 && error.status < 500)
+      return {
+        error:
+          "Não foi possível criar o acesso. Verifique se o e-mail já existe e a política de senha.",
+      };
+    if (error || !data.user) return pending;
+    userId = data.user.id;
+  } catch {
+    return pending;
+  }
+  let committed = false;
+  let rejected = false;
+  try {
+    const provision = await admin.rpc("provision_employee", {
+      p_profile_id: userId,
+      p_name: d.name,
+      p_email: d.email,
+      p_phone: d.phone,
+      p_products: d.products,
+      p_role: "AGENT",
+    });
+    committed = !provision.error && !!provision.data;
+    rejected = ["P0001", "23505", "23503", "23514", "22023"].includes(
+      provision.error?.code ?? "",
+    );
+  } catch {
+    // A lost response can follow a successful commit. Never replay the RPC.
+  }
+  if (!committed) {
+    try {
+      const profile = await admin
+        .from("profiles")
+        .select("role")
+        .eq("id", userId)
+        .maybeSingle();
+      if (profile.error) return pending;
+      if (profile.data) {
+        if (profile.data.role !== "AGENT") return pending;
+        const session = await createClient();
+        const employee = await session
+          .from("employees")
+          .select("active,email")
+          .eq("profile_id", userId)
+          .maybeSingle();
+        if (
+          employee.error ||
+          !employee.data?.active ||
+          employee.data.email !== d.email
+        )
+          return pending;
+      } else {
+        if (!rejected) return pending;
+        const rollback = await admin.auth.admin.deleteUser(userId);
+        if (rollback.error) return pending;
+        return {
+          error:
+            "Cadastro não concluído. Verifique os produtos e tente novamente.",
+        };
+      }
+    } catch {
+      return pending;
+    }
   }
   return result(
     null,
