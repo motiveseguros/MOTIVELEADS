@@ -98,6 +98,15 @@ export interface Database {
       };
     };
     Functions: {
+      commercial_report: Fn<
+        {
+          p_start: string;
+          p_end: string;
+          p_employee_id: string | null;
+          p_product_id: string | null;
+        },
+        Json
+      >;
       save_client: Fn<
         {
           p_request_id: string;

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  ChartNoAxesCombined,
   ContactRound,
   CalendarDays,
   Inbox,
@@ -18,6 +19,7 @@ const items = [
   { href: "/leads/new", title: "Novos Leads", icon: Inbox },
   { href: "/leads", title: "Todos os Leads", icon: ListFilter },
   { href: "/clients", title: "Clientes", icon: ContactRound },
+  { href: "/reports", title: "Relatórios", icon: ChartNoAxesCombined },
   { href: "/conversations", title: "Conversas", icon: MessageSquare },
   { href: "/employees", title: "Funcionários", icon: Users, admin: true },
   { href: "/history", title: "Histórico", icon: History },

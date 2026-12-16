@@ -1,4 +1,16 @@
-# MOTIVE LEADS — CORE-05 local
+# MOTIVE LEADS — CORE-06 local
+
+## Gestão e relatórios comerciais
+
+Abra **Relatórios** ou use o atalho no dashboard. O período inicial vai do primeiro dia do mês até hoje, inclusive, no horário de Brasília. Selecione as datas, o produto e o agrupamento. ADMIN pode filtrar por funcionário, inclusive inativo. Clique em **Aplicar** antes de exportar.
+
+- **Resultados do período** consideram o instante de cada movimentação. Ganhos e perdas são atribuídos ao responsável registrado no encerramento, mesmo quando o ADMIN conclui o atendimento. A transferência não gera resultado. A taxa de fechamento é ganhos divididos pelo total de ganhos e perdas. Sem encerramentos aparece “Sem base”. O total usa os eventos somados antes de calcular a taxa.
+- **Produtividade** conta interações registradas e retornos concluídos por quem realizou cada ação. Cancelamentos e reagendamentos ficam de fora. O produto de referência é o atual da ficha. Se um produto mudar antes do fechamento, as interações anteriores também passam a aparecer sob o novo produto.
+- **Carteira atual** soma novos, distribuídos e em atendimento, independentemente das datas do período. Os filtros de funcionário e produto valem para a carteira. Retornos atrasados são parte das oportunidades abertas. Uma oportunidade sem responsável aparece no consolidado administrativo.
+- **Acesso** segue a carteira visível. Após transferência, o agente anterior deixa de ver os indicadores daquele lead, inclusive suas atividades anteriores. O novo agente não recebe crédito pelas atividades realizadas pelo anterior. ADMIN continua vendo o histórico consolidado. Por isso, a soma de visões individuais pode diferir do consolidado.
+- **CSV** contém todos os grupos autorizados com dados, inclusive além da primeira página, com os filtros aplicados e as mesmas colunas do detalhamento. O arquivo usa UTF-8 e ponto e vírgula. Não inclui dados de contato, notas, nomes de clientes ou identificadores de leads. A consulta é refeita no momento do download. Se houver alteração de carteira ou vencimento entre leituras, atualize a tela para reconciliar.
+
+A migration local 023 somente adiciona uma função de leitura com privilégios do usuário. Nenhuma política anterior é alterada. Os indicadores medem quantidades, sem estimativas de faturamento ou comissão.
 
 ## Clientes e oportunidades
 

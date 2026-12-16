@@ -1,3 +1,4 @@
+import { reportRows } from "../src/domain/reports";
 import type { Lead } from "../src/domain/types";
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
@@ -759,6 +760,183 @@ describe("CORE-05 · clientes e carteiras", () => {
     await expect(
       admin(link, [id, null, await create(), 0, true]),
     ).rejects.toMatchObject({ code: "PT409" });
+  });
+});
+describe("CORE-06 · relatórios sob RLS", () => {
+  const sql = "select public.commercial_report($1,$2,$3,$4) as items";
+  const day = "2026-12-01";
+  async function report(
+    who: string,
+    prod: string,
+    employee: string | null = null,
+    from = day,
+    to = day,
+  ) {
+    const { rows } = await asUser<{ items: unknown }>(who, sql, [
+      from,
+      to,
+      employee,
+      prod,
+    ]);
+    return reportRows.parse(rows[0].items);
+  }
+  async function setup() {
+    const prod = randomUUID();
+    await db.query("insert into public.products(id,name) values($1,$2)", [
+      prod,
+      "Relatório " + prod,
+    ]);
+    await db.query(
+      "insert into public.employee_products values($1,$3),($2,$3)",
+      [agentEmployee, otherEmployee, prod],
+    );
+    const create = async () =>
+      (
+        await admin<{ id: string }>(
+          "select public.create_lead('Lead fictício','11900000000','','','',$1,'') id",
+          [prod],
+        )
+      ).rows[0].id;
+    return { prod, create };
+  }
+  it("credita o responsável final, distingue autoria do ADMIN e não duplica transferências", async () => {
+    const { prod, create } = await setup();
+    const id = await create();
+    await assign(id);
+    await agent(
+      "select public.record_lead_activity($1,$2,'INTERACTION','Teste',null,null,null)",
+      [id, randomUUID()],
+    );
+    await assign(id, otherEmployee, agentEmployee);
+    await admin("select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')", [
+      id,
+    ]);
+    await admin(
+      "select public.transition_lead($1,'CLOSED_WON','IN_PROGRESS')",
+      [id],
+    );
+    await db.query(
+      "update public.lead_events set created_at='2026-12-01 03:00:00Z' where lead_id=$1",
+      [id],
+    );
+    const rows = await report(adminId, prod);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.employee_id === otherEmployee)).toMatchObject({
+      won: 1,
+      lost: 0,
+      interactions: 0,
+    });
+    expect(rows.find((r) => r.employee_id === agentEmployee)).toMatchObject({
+      won: 0,
+      lost: 0,
+      interactions: 1,
+    });
+    expect(await report(adminId, prod, adminEmployee)).toEqual([]);
+    expect(await report(agentId, prod)).toEqual([]);
+    expect(await report(otherId, prod)).toMatchObject([
+      { employee_id: otherEmployee, won: 1 },
+    ]);
+    await expect(report(agentId, prod, otherEmployee)).rejects.toMatchObject({
+      code: "42501",
+    });
+    await db.query("update public.employees set active=false where id=$1", [
+      otherEmployee,
+    ]);
+    await expect(report(otherId, prod)).rejects.toMatchObject({
+      code: "42501",
+    });
+    expect(await report(adminId, prod, otherEmployee)).toMatchObject([
+      { won: 1 },
+    ]);
+  });
+  it("intervalo inclusivo em Brasília e encerrados sem mistura com a carteira", async () => {
+    const { prod, create } = await setup();
+    for (const [timestamp, status] of [
+      ["2026-12-01T02:59:59.999Z", "CLOSED_WON"],
+      ["2026-12-01T03:00:00Z", "CLOSED_LOST"],
+      ["2026-12-02T02:59:59.999Z", "CLOSED_WON"],
+      ["2026-12-02T03:00:00Z", "CLOSED_LOST"],
+    ]) {
+      const id = await create();
+      await assign(id);
+      await agent(
+        "select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')",
+        [id],
+      );
+      await agent("select public.transition_lead($1,$2,'IN_PROGRESS')", [
+        id,
+        status,
+      ]);
+      await db.query(
+        "update public.lead_events set created_at=$2 where lead_id=$1 and action='FINISHED'",
+        [id, timestamp],
+      );
+    }
+    expect(await report(adminId, prod)).toMatchObject([
+      { won: 1, lost: 1, unassigned: 0, assigned: 0, in_progress: 0 },
+    ]);
+    expect(await report(agentId, prod, null, day, "2026-12-02")).toMatchObject([
+      { won: 1, lost: 2 },
+    ]);
+    expect(
+      await report(adminId, prod, null, "2026-12-03", "2026-12-04"),
+    ).toEqual([]);
+  });
+  it("conta estoque atual e retornos vencidos mesmo fora do intervalo", async () => {
+    const { prod, create } = await setup();
+    await create();
+    const id = await create();
+    await assign(id);
+    await assign(await create());
+    await agent("select public.transition_lead($1,'IN_PROGRESS','ASSIGNED')", [
+      id,
+    ]);
+    await agent(
+      "select public.record_lead_activity($1,$2,'SCHEDULE','Contato','2099-01-01T08:00',null,null)",
+      [id, randomUUID()],
+    );
+    await db.query(
+      "update public.lead_followups set due_at=now()-interval '1 hour' where lead_id=$1",
+      [id],
+    );
+    const rows = await report(adminId, prod, null, "2001-01-01", "2001-01-31");
+    expect(rows).toMatchObject([
+      {
+        employee_id: agentEmployee,
+        assigned: 1,
+        in_progress: 1,
+        overdue: 1,
+        completed: 0,
+      },
+      { employee_id: null, unassigned: 1 },
+    ]);
+    expect(await report(agentId, prod)).toHaveLength(1);
+    expect(await report(otherId, prod)).toHaveLength(0);
+    expect(await report(adminId, prod, agentEmployee)).toHaveLength(1);
+  });
+  it("exige datas válidas e execução somente por sessão ativa", async () => {
+    await expect(
+      admin(sql, ["2026-12-02", day, null, null]),
+    ).rejects.toMatchObject({ code: "22023" });
+    await expect(agent(sql, [null, day, null, null])).rejects.toMatchObject({
+      code: "22023",
+    });
+    for (const role of ["anon", "service_role"])
+      expect(
+        (
+          await db.query(
+            "select has_function_privilege($1,'public.commercial_report(date,date,uuid,uuid)','EXECUTE') ok",
+            [role],
+          )
+        ).rows,
+      ).toEqual([{ ok: false }]);
+    expect(
+      (
+        await db.query(
+          "select prosecdef,provolatile from pg_proc where oid='public.commercial_report(date,date,uuid,uuid)'::regprocedure",
+        )
+      ).rows[0],
+    ).toMatchObject({ prosecdef: false, provolatile: "s" });
   });
 });
 describe("permissões e RLS reais", () => {

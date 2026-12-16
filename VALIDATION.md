@@ -1,5 +1,17 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-06 · 16/12/2026 · somente local
+
+Base 395abcb. A 023 define commercial_report como STABLE e SECURITY INVOKER com search_path vazio, execução restrita ao papel authenticated e verificação de sessão ativa. A consulta agrega os fatos por funcionário e produto em um único resultado JSON, evitando truncamento por paginação de linhas da API. O servidor valida o formato, agrupa e calcula totais antes de paginar.
+
+- A jornada PostgreSQL nativa em loopback registrou 16 eventos de lead. Após duas transferências, o relatório apresentou um ganho, uma perda e um retorno concluído para o responsável final. A sessão anterior não recebeu linhas. Não houve mensagens ou jobs.
+- Testes locais de banco cobrem fechamento por ADMIN em nome do responsável, atividade anterior à transferência, agente inativo, grants, filtro de funcionário indevido, estoque fora do período, prazo vencido e limites de dia em Brasília com milissegundos.
+- Tela e exportação usam o mesmo contrato. O teste com 31 grupos verifica a paginação de 25 e as 31 linhas exportadas. Exercitados filtros inválidos, taxa ponderada, ausência de encerramentos, proteção contra fórmulas, aspas e quebras de linha, sessão ausente e erros sanitizados.
+
+Regressão CORE-06 com 754 testes aprovados em 37 arquivos. Lint, typecheck, build e format:check aprovados.
+
+Ainda pendem homologação autenticada no navegador e PostgREST, medição com volume comercial e aceite da equipe. A consulta retorna grupos com movimento ou carteira aberta. Não produz uma linha zerada por funcionário sem atividade. Mudanças na carteira ou no produto podem afetar a visão de períodos anteriores.
+
 ## CORE-05 · 16/12/2026 · somente local
 
 Base 0af815b. A migration 022 cria clientes, eventos administrativos, registro privado de operações e vínculo opcional em leads. Não altera a política de leitura de leads. A RLS da ficha consulta as oportunidades visíveis e restringe o histórico do cliente ao ADMIN. O vínculo atualiza a revisão via trigger da 020 e mantém os dados do atendimento. As operações validam ADMIN ativo antes de verificar pedidos anteriores.

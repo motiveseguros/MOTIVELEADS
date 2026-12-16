@@ -118,6 +118,17 @@ export default async function Dashboard() {
         </section>
         <aside className="space-y-6">
           <section className="panel">
+            <div className="panel-body">
+              <h2>Desempenho comercial</h2>
+              <p className="muted text-xs mt-2 mb-4">
+                Confira ganhos, perdas e retornos por período.
+              </p>
+              <Link className="text-link" href="/reports">
+                Abrir relatórios →
+              </Link>
+            </div>
+          </section>
+          <section className="panel">
             <div className="panel-heading">
               <h2>Seu atendimento</h2>
             </div>

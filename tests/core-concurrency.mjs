@@ -256,6 +256,30 @@ try {
     ).n,
     1,
   );
+  const report =
+    "select public.commercial_report(current_date-1,current_date+1,null,$1) as rows";
+  const summary = (await one(a, report, [product])).rows;
+  assert.equal(summary.length, 1);
+  assert.deepEqual(summary[0], {
+    employee_id: employees[2],
+    employee_name: "Equipe teste",
+    product_id: product,
+    product_name: (
+      await one(a, "select name from public.products where id=$1", [product])
+    ).name,
+    unassigned: 0,
+    assigned: 0,
+    in_progress: 0,
+    overdue: 0,
+    won: 1,
+    lost: 1,
+    interactions: 0,
+    completed: 1,
+  });
+  await actor(b, users[1]);
+  assert.deepEqual((await one(b, report, [product])).rows, []);
+  await actor(b, users[2]);
+  assert.deepEqual((await one(b, report, [product])).rows, summary);
   await a.query("reset role");
   assert.deepEqual(
     await one(
@@ -265,7 +289,7 @@ try {
     { messages: 0, jobs: 0 },
   );
   console.log(
-    "PASS · criação e edição concorrentes, agenda x fechamento, transferência/RLS, telefone concorrente, vínculo concorrente PT409, 16 eventos de lead, zero mensagens e jobs.",
+    "PASS · criação e edição concorrentes, agenda x fechamento, transferência/RLS, telefone concorrente, vínculo concorrente PT409, 16 eventos de lead, relatório conciliado (1 ganho, 1 perda, 1 retorno), zero mensagens e jobs.",
   );
 } finally {
   await Promise.allSettled([a.end(), b.end()]);
