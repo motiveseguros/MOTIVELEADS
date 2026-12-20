@@ -28,6 +28,7 @@ export interface Profile {
 }
 export interface Employee {
   id: string;
+  revision: number;
   profile_id: string;
   name: string;
   email: string;

@@ -54,6 +54,7 @@ const actor: Actor = {
   employee: {
     id: randomUUID(),
     profile_id: randomUUID(),
+    revision: 0,
     name: "Admin fictício",
     email: "teste@example.com",
     phone: "",

@@ -1552,7 +1552,7 @@ describe("disponibilidade e funcionários", () => {
       agent("select public.set_availability($1,'BUSY')", [otherEmployee]),
     ).rejects.toThrow("Acesso negado");
     await expect(
-      agent("select public.update_employee($1,'Fraude','',true,$2)", [
+      agent("select public.update_employee($1,'Fraude','',true,$2,0,false)", [
         otherEmployee,
         [product],
       ]),
@@ -1573,21 +1573,21 @@ describe("disponibilidade e funcionários", () => {
     const id = await createLead();
     await assign(id);
     await expect(
-      admin("select public.update_employee($1,'Agente Um','',false,$2)", [
-        agentEmployee,
-        [product],
-      ]),
+      admin(
+        "select public.update_employee($1,'Agente Um','',false,$2,0,false)",
+        [agentEmployee, [product]],
+      ),
     ).rejects.toThrow("Transfira");
     await expect(
-      admin("select public.update_employee($1,'Agente Um','',true,$2)", [
-        agentEmployee,
-        [otherProduct],
-      ]),
+      admin(
+        "select public.update_employee($1,'Agente Um','',true,$2,0,false)",
+        [agentEmployee, [otherProduct]],
+      ),
     ).rejects.toThrow("Transfira");
   });
   it("não permite desativar o próprio administrador", async () => {
     await expect(
-      admin("select public.update_employee($1,'Admin','',false,$2)", [
+      admin("select public.update_employee($1,'Admin','',false,$2,0,false)", [
         adminEmployee,
         [product],
       ]),

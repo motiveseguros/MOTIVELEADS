@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
     throw Error(url);
   },
 }));
-import { createEmployee } from "../src/app/actions/employees";
+import { createEmployee, updateEmployee } from "../src/app/actions/employees";
 import { createLead, editLead } from "../src/app/actions/leads";
 function editForm() {
   const data = form();
@@ -98,6 +98,46 @@ beforeEach(() => {
   m.rpc.mockResolvedValue({ error: { code: "P0001" } });
   m.deleteUser.mockResolvedValue({ error: null });
 });
+it("somente ADMIN edita com revisão e a confirmação de reativação é explícita", async () => {
+  const input = form();
+  input.set("id", id);
+  m.guard.mockRejectedValueOnce(Error("negado"));
+  await expect(updateEmployee({}, input)).rejects.toThrow("negado");
+  expect((await updateEmployee({}, input)).error).toBeTruthy();
+  expect(m.rpc).not.toHaveBeenCalled();
+  input.set("expected_revision", "7");
+  input.set("confirm_reactivation", "on");
+  m.rpc.mockResolvedValueOnce({ error: { code: "PT409", message: "interno" } });
+  expect((await updateEmployee({}, input)).error).toContain("Recarregue");
+  expect(m.rpc).toHaveBeenCalledTimes(1);
+  expect(m.rpc).toHaveBeenCalledWith(
+    "update_employee",
+    expect.objectContaining({
+      p_expected_revision: 7,
+      p_active: true,
+      p_confirm_reactivation: true,
+    }),
+  );
+});
+it.each([100, 101, 356])(
+  "desativa sem perder as %i especialidades",
+  async (n) => {
+    const input = form();
+    input.set("id", id);
+    input.set("expected_revision", "0");
+    for (let i = 1; i < n; i++) input.append("products", randomUUID());
+    m.rpc.mockResolvedValueOnce({ error: null });
+    expect((await updateEmployee({}, input)).success).toBeTruthy();
+    expect(m.rpc).toHaveBeenCalledWith(
+      "update_employee",
+      expect.objectContaining({
+        p_active: false,
+        p_confirm_reactivation: false,
+        p_products: input.getAll("products"),
+      }),
+    );
+  },
+);
 it("ADMIN é exigido antes de qualquer gravação", async () => {
   m.guard.mockRejectedValue(Error("negado"));
   await expect(createEmployee({}, form())).rejects.toThrow("negado");

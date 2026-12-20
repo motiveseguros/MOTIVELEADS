@@ -123,23 +123,29 @@ export async function updateEmployee(
   form: FormData,
 ): Promise<ActionState> {
   await requireAdmin();
+  const reactivate = form.get("confirm_reactivation") === "on";
   const p = employeeEditSchema.safeParse({
     ...Object.fromEntries(form),
-    active: form.get("active") === "on",
+    active: form.get("active") === "on" || reactivate,
+    confirm_reactivation: reactivate,
     products: form.getAll("products"),
   });
   if (!p.success) return { error: p.error.issues[0].message };
   const d = p.data;
   const db = await createClient();
-  return result(
-    (
-      await db.rpc("update_employee", {
-        p_id: d.id,
-        p_name: d.name,
-        p_phone: d.phone,
-        p_active: d.active,
-        p_products: d.products,
-      })
-    ).error,
-  );
+  const { error } = await db.rpc("update_employee", {
+    p_id: d.id,
+    p_expected_revision: d.expected_revision,
+    p_confirm_reactivation: d.confirm_reactivation,
+    p_name: d.name,
+    p_phone: d.phone,
+    p_active: d.active,
+    p_products: d.products,
+  });
+  if (error?.code === "PT409")
+    return {
+      error:
+        "O cadastro mudou. Nenhuma alteração foi salva. Recarregue a página e confira o acesso antes de continuar.",
+    };
+  return result(error);
 }

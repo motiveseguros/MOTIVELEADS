@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/auth";
-import { team, catalog } from "@/lib/data";
+import { employeeForEdit, catalog } from "@/lib/data";
+import { z } from "zod";
 import { PageHeader } from "@/components/page-header";
 import { EmployeeForm } from "@/components/employee-form";
 import { AvailabilityForm } from "@/components/availability-form";
@@ -13,12 +14,11 @@ export default async function EditEmployee({
   const actor = await requireActor();
   if (actor.profile.role !== "ADMIN") notFound();
   const { id } = await params;
-  const [{ employees, specialties }, products] = await Promise.all([
-    team(),
-    catalog(),
-  ]);
-  const employee = employees.find((e) => e.id === id);
-  if (!employee) notFound();
+  if (!z.uuid().safeParse(id).success) notFound();
+  const data = await employeeForEdit(id);
+  if (!data) notFound();
+  const { employee, selected } = data;
+  const products = await catalog();
   return (
     <>
       <PageHeader
@@ -37,11 +37,10 @@ export default async function EditEmployee({
           </div>
           <div className="panel-body">
             <EmployeeForm
+              key={employee.revision}
               employee={employee}
               products={products}
-              selected={specialties
-                .filter((s) => s.employee_id === id)
-                .map((s) => s.product_id)}
+              selected={selected}
             />
           </div>
         </section>

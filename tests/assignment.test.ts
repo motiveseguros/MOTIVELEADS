@@ -17,6 +17,7 @@ function employee(
     availability,
     active,
     profile_id: id,
+    revision: 0,
     email: id + "@example.com",
     phone: "",
     created_at: "",

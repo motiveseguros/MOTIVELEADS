@@ -6,7 +6,10 @@ const name = z
   .trim()
   .min(2, "Informe ao menos 2 caracteres.")
   .max(120);
-const optionalEmail = z.union([z.email().max(254), z.literal("")]);
+const optionalEmail = z
+  .string()
+  .trim()
+  .pipe(z.union([z.email().max(254), z.literal("")]));
 export const loginSchema = z.object({
   email: z.email(),
   password: z.string().min(1).max(128),
@@ -65,11 +68,22 @@ export const employeeSchema = z.object({
   email: z.email().max(254).toLowerCase(),
   phone: z.string().max(25),
   password: z.string().min(12, "Use pelo menos 12 caracteres.").max(128),
-  products: z.array(id).min(1, "Escolha uma especialidade.").max(100),
+  products: z
+    .array(id)
+    .min(1, "Escolha uma especialidade.")
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Especialidade repetida.",
+    ),
 });
 export const employeeEditSchema = employeeSchema
   .omit({ email: true, password: true })
-  .extend({ id, active: z.boolean() });
+  .extend({
+    id,
+    active: z.boolean(),
+    expected_revision: revision,
+    confirm_reactivation: z.boolean(),
+  });
 export const assignmentSchema = z.object({
   lead_id: id,
   employee_id: id,

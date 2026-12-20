@@ -137,6 +137,7 @@ describe("03B1: painel ADMIN e transporte desligado", () => {
       employee: {
         id,
         profile_id: id,
+        revision: 0,
         name: "Agente teste",
         email: "agente@example.com",
         phone: "",

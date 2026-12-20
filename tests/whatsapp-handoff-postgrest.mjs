@@ -65,7 +65,7 @@ try {
   await db.query("create sequence public.handoff_http_entries");
   const definitions = (
     await db.query(
-      "select pg_get_functiondef(p.oid) def from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosrc like '%errcode=''PT409''%'",
+      "select pg_get_functiondef(p.oid) def from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like '%whatsapp%' and p.prosrc like '%errcode=''PT409''%'",
     )
   ).rows;
   assert.equal(definitions.length, 6);

@@ -37,6 +37,26 @@ export async function catalog() {
       .range(start, end),
   );
 }
+export async function employeeForEdit(id: string) {
+  const db = await createClient();
+  // Read revision first. Any concurrent replacement of specialties invalidates this form.
+  const { data: employee, error } = await db
+    .from("employees")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw Error("Falha ao carregar funcionário.");
+  if (!employee) return null;
+  const links = await allRows((start, end) =>
+    db
+      .from("employee_products")
+      .select("product_id", { count: "exact" })
+      .eq("employee_id", id)
+      .order("product_id")
+      .range(start, end),
+  );
+  return { employee, selected: links.map((link) => link.product_id) };
+}
 export async function team() {
   const db = await createClient();
   const [employees, specialties] = await Promise.all([

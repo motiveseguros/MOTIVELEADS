@@ -279,6 +279,8 @@ export interface Database {
       update_employee: Fn<
         {
           p_id: string;
+          p_expected_revision: number;
+          p_confirm_reactivation: boolean;
           p_name: string;
           p_phone: string;
           p_active: boolean;

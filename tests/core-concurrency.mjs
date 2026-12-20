@@ -313,6 +313,110 @@ try {
   const transferred = await one(b, alerts, [third.id]);
   assert.notEqual(transferred.notice_key, notice.notice_key);
   assert.equal(transferred.read_at, null);
+  // Two independent ADMIN sessions. Keep the operations concurrent inside PostgreSQL.
+  await a.query("reset role");
+  const admin2 = randomUUID();
+  await a.query("insert into auth.users values($1)", [admin2]);
+  await a.query(
+    "select provision_employee($1,'Admin concorrente',$2,'',$3,'ADMIN')",
+    [admin2, admin2 + "@example.com", [product]],
+  );
+  await actor(a, users[0]);
+  await actor(b, admin2);
+  const editEmployee = (db, revision, active, confirm = false) =>
+    db.query("select update_employee($1,'Equipe teste','',$2,$3,$4,$5)", [
+      employees[2],
+      active,
+      [product],
+      revision,
+      confirm,
+    ]);
+  for (const [revision, active] of [
+    [0, false],
+    [2, true],
+  ]) {
+    await a.query("begin");
+    await editEmployee(a, revision, active);
+    const outdated = editEmployee(b, revision, !active);
+    const conflict = assert.rejects(outdated, { code: "PT409" });
+    await commitAfterBlocking(outdated);
+    await conflict;
+    assert.deepEqual(
+      await one(b, "select active,revision from employees where id=$1", [
+        employees[2],
+      ]),
+      { active, revision: revision + 1 },
+    );
+    if (!active) {
+      await actor(b, users[2]);
+      for (const table of [
+        "leads",
+        "lead_events",
+        "clients",
+        "lead_followups",
+        "commercial_notifications",
+      ])
+        assert.equal((await one(b, "select count(*) n from " + table)).n, "0");
+      await actor(b, admin2);
+      await assert.rejects(editEmployee(b, 1, true), /reativação/);
+      await editEmployee(b, 1, true, true);
+    }
+  }
+  // Separate product so that no existing assignment affects this race.
+  const item = (
+    await one(a, "select save_product(null,'Produto concorrente',true) id")
+  ).id;
+  await a.query(
+    "select update_employee($1,'Equipe teste','',true,$2,3,false)",
+    [employees[2], [product, item]],
+  );
+  const candidate = (
+    await one(
+      a,
+      "select create_lead('Teste catálogo','11900000000','','','',$1,'') id",
+      [item],
+    )
+  ).id;
+  const assignCandidate = (db) =>
+    db.query("select assign_lead($1,$2,null)", [candidate, employees[2]]);
+  const retire = (db) =>
+    db.query("select save_product($1,'Produto concorrente',false)", [item]);
+  await a.query("begin");
+  await assignCandidate(a);
+  const retirement = retire(b);
+  const protectedProduct = assert.rejects(retirement, /distribuídos/);
+  await commitAfterBlocking(retirement);
+  await protectedProduct;
+  await a.query("select transition_lead($1,'IN_PROGRESS','ASSIGNED')", [
+    candidate,
+  ]);
+  await assert.rejects(retire(b), /distribuídos/);
+  await a.query("select transition_lead($1,'CLOSED_LOST','IN_PROGRESS')", [
+    candidate,
+  ]);
+  const unassigned = (
+    await one(
+      a,
+      "select create_lead('Teste novo','11900000000','','','',$1,'') id",
+      [item],
+    )
+  ).id;
+  await a.query("begin");
+  await retire(a);
+  const distributing = b.query("select assign_lead($1,$2,null)", [
+    unassigned,
+    employees[2],
+  ]);
+  const inactive = assert.rejects(distributing, /indisponível/);
+  await commitAfterBlocking(distributing);
+  await inactive;
+  assert.equal(
+    (await one(a, "select status from leads where id=$1", [unassigned])).status,
+    "NEW",
+  );
+  console.log(
+    "CORE-09 PASS · revisão ADMIN e desativação de produto nas duas ordens, RLS e reativação explícita.",
+  );
   await a.query("reset role");
   assert.equal(
     (

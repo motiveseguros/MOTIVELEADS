@@ -1,5 +1,22 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-09 · Correções da auditoria · somente local
+
+Base 1d9951b. A migration 025 é o único acréscimo SQL. O upgrade sobre a 024 manteve o lead legado com e-mail fora do padrão, sua revisão e seu evento. A RPC antiga de funcionário foi retirada. A substituta exige ADMIN e revisão, com EXECUTE apenas para authenticated entre os papéis da API.
+
+| Achado | Prova local                                                                                                                                                                                                                                     | Resultado |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| F01    | Duas conexões ADMIN em PostgreSQL nativo, espera confirmada e ambas as ordens de gravação. A revisão antiga recebeu PT409. Após revogação, o funcionário viu zero leads, eventos, clientes, retornos e avisos. A reativação exigiu confirmação. | PASS      |
+| F02    | Atribuição primeiro impediu a inativação do produto. Inativação primeiro impediu a distribuição e manteve o lead NEW. Conferidos também atendimento em andamento e fechamento.                                                                  | PASS      |
+| F03    | Formulários com 100, 101 e 356 especialidades. Upgrade e edição SQL com 356. Chrome com 357 vínculos na ficha e 1.428 no total. Nenhum vínculo perdido na desativação ou reativação.                                                            | PASS      |
+| F04    | Nove entradas comparadas no esquema do formulário e nas RPCs de cadastro e edição, incluindo domínio incompleto, endereço vazio, subdomínio, apóstrofo e espaços externos. Cadastro repetido manteve o mesmo ID.                                | PASS      |
+
+Regressão com 784 testes Vitest em 40 arquivos. Lint, typecheck, build e format:check aprovados. Passaram a suíte CORE e as sete suítes nativas isoladas de PostgREST, locks, handoff, transporte simulado, validade, outbox e intake. O teste HTTP passou a instrumentar apenas as funções WhatsApp com PT409, mantendo a contagem obrigatória das seis funções. Duas fixtures de funcionário receberam o campo revision.
+
+O ensaio local utilizou PostgreSQL 17.11, PostgREST 14.18, Chrome e identidades sintéticas. Duas abas da mesma sessão ADMIN comprovaram a recusa da edição antiga pela interface, a recarga e a reativação explícita. A jornada comercial conferiu 50 páginas de busca, nove telas, acesso por perfil, leitura de aviso e recuperação de sessão. Zero mensagens, drafts e jobs nessa jornada. Restauração conferida em 27 tabelas. Os auxiliares desta máquina estão em work/coexistence-planning, fora do repositório.
+
+Limites de operação: a 025 previne novos bloqueios por desativação de produto com carteira atribuída. Não reativa produtos legados. As regras anteriores de transferência antes de desativar funcionário e de produto ativo na distribuição continuam valendo. Supabase Auth real, validação em aparelho físico, revisão de dados legados e aceite da equipe permanecem pendentes. Nenhuma publicação ou operação remota.
+
 ## CORE-08 · 16/12/2026 · somente local
 
 Base f422c77. Passaram 769 testes em 39 arquivos, lint, typecheck, build, jornada PostgreSQL e formatação. Os dois novos testes verificam paginação de especialidades com limite inferior ao solicitado e rejeição de uma consulta parcial. A prova local com PostgREST 14.18, PostgreSQL 17.11, Chrome e autenticação simulada está descrita no [registro de aceite](CORE_08_ACCEPTANCE.md). O aceite comercial permanece pendente.

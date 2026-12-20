@@ -1,4 +1,14 @@
-# MOTIVE LEADS — CORE-08 local
+# MOTIVE LEADS — CORE-09 local
+
+## Edição segura da equipe e do catálogo
+
+- Cada edição administrativa exige a revisão atual da ficha. Se aparecer “O cadastro mudou”, recarregue e confira a situação do acesso antes de editar novamente. Alterar a disponibilidade não altera a revisão cadastral.
+- Para reativar uma pessoa, abra a ficha inativa e marque **Reativar o acesso deste funcionário**. Ao desativar, transfira primeiro os leads abertos. A lista de especialidades aceita mais de 100 opções distintas.
+- Produtos com leads distribuídos ou em atendimento permanecem ativos. Antes de retirar um produto de venda, revise a carteira. Transferir a ficha para outro funcionário mantém o mesmo produto. Leads novos sem responsável continuam sujeitos à regra de produto ativo na distribuição.
+- Se já houver uma carteira atribuída com produto inativo antes da atualização, o ADMIN deve revisar as fichas e reativar o produto se necessário para transferir. A migration não modifica estados comerciais antigos.
+- Cadastro manual e edição de e-mail do lead validam o formato no servidor e no banco. A coleta automática permanece inalterada.
+
+A migration local 025 substitui a assinatura de update_employee. Uma publicação futura exige coordenação com a aplicação e atualização das abas antigas. A assinatura anterior deixa de funcionar para impedir gravações sem revisão.
 
 ## Aceite comercial
 

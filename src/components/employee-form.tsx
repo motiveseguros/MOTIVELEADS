@@ -15,8 +15,16 @@ export function EmployeeForm({
     <ActionForm
       action={employee ? updateEmployee : createEmployee}
       label={employee ? "Salvar funcionário" : "Cadastrar funcionário"}
+      preserveValues={Boolean(employee)}
     >
       {employee && <input type="hidden" name="id" value={employee.id} />}
+      {employee && (
+        <input
+          type="hidden"
+          name="expected_revision"
+          value={employee.revision}
+        />
+      )}
       <div className="form-grid">
         <Field
           label="Nome completo *"
@@ -79,10 +87,12 @@ export function EmployeeForm({
         <label className="check-list">
           <input
             type="checkbox"
-            name="active"
+            name={employee.active ? "active" : "confirm_reactivation"}
             defaultChecked={employee.active}
           />{" "}
-          Acesso ativo
+          {employee.active
+            ? "Acesso ativo"
+            : "Reativar o acesso deste funcionário"}
         </label>
       ) : (
         <p className="notice bg-secondary">
