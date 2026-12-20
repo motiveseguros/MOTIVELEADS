@@ -1,5 +1,13 @@
 # Verificação — MOTIVE LEADS
 
+## CORE-09 · P1 de desativação cruzada · somente local
+
+Base f6f3d72. A correção está na migration 025 ainda local. Na desativação, update_employee valida ADMIN, bloqueia as duas fichas por UUID crescente e valida ADMIN novamente. O autor ativo é distinto do destinatário e permanece protegido até o fim da transação. A garantia se aplica às desativações pela RPC. Não repara bases que já estejam sem ADMIN ativo.
+
+- A suíte CORE em PostgreSQL nativo usa duas sessões TCP com identidades ADMIN distintas. A primeira RPC termina dentro de uma transação aberta. A segunda espera pelo bloqueio, comprovado por pg_blocking_pids antes do commit. Em ambas as ordens, a segunda perde autorização e recebe 42501. Somente o destinatário desativado muda de revisão. O ADMIN remanescente conserva acesso e pode reativá-lo explicitamente.
+- Com rollback da primeira transação, a segunda conclui. Em cada cenário, a contagem antes da reativação é exatamente um ADMIN ativo. Sem deadlock, timeout ou repetição automática.
+- Os 185 testes de banco, validação e módulos CORE passaram. A prova usa identidades sintéticas e não substitui o aceite com Auth em staging.
+
 ## CORE-09 · Correções da auditoria · somente local
 
 Base 1d9951b. A migration 025 é o único acréscimo SQL. O upgrade sobre a 024 manteve o lead legado com e-mail fora do padrão, sua revisão e seu evento. A RPC antiga de funcionário foi retirada. A substituta exige ADMIN e revisão, com EXECUTE apenas para authenticated entre os papéis da API.

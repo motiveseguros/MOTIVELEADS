@@ -10,6 +10,14 @@ create function public.update_employee(
 declare employee public.employees;
 begin
   perform app_private.require_admin();
+  if p_active is false then
+    -- Opposite deactivations must lock the same pair in the same order.
+    -- The revalidated actor stays active until commit and cannot target self.
+    perform e.id from public.employees e
+      where e.id=p_id or e.profile_id=auth.uid()
+      order by e.id for update;
+    perform app_private.require_admin();
+  end if;
   select * into employee from public.employees where id=p_id for update;
   if not found then raise exception 'Funcionário não encontrado.'; end if;
   if employee.revision is distinct from p_expected_revision then

@@ -78,7 +78,7 @@ try {
   await a.query("begin");
   const first = await create(a, key);
   const pending = create(b, key);
-  async function commitAfterBlocking(pending) {
+  async function finishAfterBlocking(pending, rollback = false) {
     try {
       const deadline = Date.now() + 3000;
       while (
@@ -93,13 +93,14 @@ try {
         assert.ok(Date.now() < deadline, "Sem sobreposição comprovada");
         await wait(10);
       }
-      await a.query("commit");
+      await a.query(rollback ? "rollback" : "commit");
     } catch (error) {
       await a.query("rollback");
       await pending.catch(() => {});
       throw error;
     }
   }
+  const commitAfterBlocking = (pending) => finishAfterBlocking(pending);
   await commitAfterBlocking(pending);
   assert.deepEqual(await pending, first);
   assert.deepEqual(await create(b, key), first);
@@ -317,9 +318,77 @@ try {
   await a.query("reset role");
   const admin2 = randomUUID();
   await a.query("insert into auth.users values($1)", [admin2]);
-  await a.query(
-    "select provision_employee($1,'Admin concorrente',$2,'',$3,'ADMIN')",
-    [admin2, admin2 + "@example.com", [product]],
+  const secondAdmin = (
+    await one(
+      a,
+      "select provision_employee($1,'Admin concorrente',$2,'',$3,'ADMIN') id",
+      [admin2, admin2 + "@example.com", [product]],
+    )
+  ).id;
+  const admins = [
+    { user: users[0], id: employees[0], name: "Equipe teste", revision: 0 },
+    { user: admin2, id: secondAdmin, name: "Admin concorrente", revision: 0 },
+  ];
+  const updateAccess = (db, target, active) =>
+    db.query("select update_employee($1,$2,'',$3,$4,$5,$6)", [
+      target.id,
+      target.name,
+      active,
+      [product],
+      target.revision,
+      active,
+    ]);
+  // Both callers have already passed the initial role check when B blocks.
+  // Exercise each winner and release the waiting call by rolling back A.
+  for (const [index, rollback] of [
+    [0, false],
+    [1, false],
+    [0, true],
+  ]) {
+    const firstAdmin = admins[index],
+      otherAdmin = admins[1 - index];
+    await actor(a, firstAdmin.user);
+    await actor(b, otherAdmin.user);
+    await a.query("begin");
+    await updateAccess(a, otherAdmin, false);
+    const competingRevocation = updateAccess(b, firstAdmin, false);
+    const outcome = rollback
+      ? competingRevocation
+      : assert.rejects(competingRevocation, { code: "42501" });
+    await finishAfterBlocking(competingRevocation, rollback);
+    await outcome;
+    const [survivor, disabled, winner, loser] = rollback
+      ? [otherAdmin, firstAdmin, b, a]
+      : [firstAdmin, otherAdmin, a, b];
+    disabled.revision++;
+    assert.deepEqual(
+      await one(
+        winner,
+        "select count(*)::int n from employees e join profiles p on e.profile_id=p.id where e.active and p.role='ADMIN'",
+      ),
+      { n: 1 },
+    );
+    assert.deepEqual(
+      await one(winner, "select active,revision from employees where id=$1", [
+        survivor.id,
+      ]),
+      { active: true, revision: survivor.revision },
+    );
+    assert.deepEqual(
+      await one(winner, "select active,revision from employees where id=$1", [
+        disabled.id,
+      ]),
+      { active: false, revision: disabled.revision },
+    );
+    assert.equal(
+      (await one(loser, "select app_private.current_role() as role")).role,
+      null,
+    );
+    await updateAccess(winner, disabled, true);
+    disabled.revision++;
+  }
+  console.log(
+    "P1 PASS · ADMIN cruzados nas duas ordens, 42501 após espera, rollback, um ADMIN ativo e reativação explícita.",
   );
   await actor(a, users[0]);
   await actor(b, admin2);

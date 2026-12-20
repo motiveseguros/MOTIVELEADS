@@ -2,6 +2,8 @@
 
 ## Edição segura da equipe e do catálogo
 
+Ao desativar um funcionário, a RPC bloqueia as fichas do autor e do destinatário em ordem de ID e revalida o acesso administrativo após a espera. Como o autor não pode desativar a si mesmo, pelo menos um ADMIN permanece ativo. Se dois administradores tentarem se desativar mutuamente, quem perder o acesso deverá procurar o administrador que permaneceu ativo.
+
 - Cada edição administrativa exige a revisão atual da ficha. Se aparecer “O cadastro mudou”, recarregue e confira a situação do acesso antes de editar novamente. Alterar a disponibilidade não altera a revisão cadastral.
 - Para reativar uma pessoa, abra a ficha inativa e marque **Reativar o acesso deste funcionário**. Ao desativar, transfira primeiro os leads abertos. A lista de especialidades aceita mais de 100 opções distintas.
 - Produtos com leads distribuídos ou em atendimento permanecem ativos. Antes de retirar um produto de venda, revise a carteira. Transferir a ficha para outro funcionário mantém o mesmo produto. Leads novos sem responsável continuam sujeitos à regra de produto ativo na distribuição.
