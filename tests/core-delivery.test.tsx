@@ -1,10 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createRequire } from "node:module";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
+import { ActionForm, type FormAction } from "../src/components/action-form";
 import {
   matchesApplied,
   ReportFilters,
 } from "../src/components/report-filters";
 import { Pagination } from "../src/components/pagination";
+
+it("mantém o POST nativo da ação de servidor antes da hidratação", async () => {
+  const { createServerReference } = createRequire(import.meta.url)(
+    "next/dist/compiled/react-server-dom-webpack/client.node",
+  ) as { createServerReference: (id: string) => FormAction };
+  const stream = await renderToReadableStream(
+    <ActionForm action={createServerReference("fixture")}>
+      <input name="email" />
+    </ActionForm>,
+  );
+  const html = await new Response(stream).text();
+  expect(html).toContain('method="POST"');
+  expect(html).toContain('name="$ACTION_');
+  expect(html).not.toContain("javascript:");
+});
 const filters = {
   start: "2026-12-01",
   end: "2026-12-23",

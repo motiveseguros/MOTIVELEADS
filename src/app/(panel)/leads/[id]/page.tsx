@@ -12,6 +12,7 @@ import { dateTime } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { Status } from "@/components/status";
 import { ActionForm } from "@/components/action-form";
+import { LeadNotificationRefresh } from "@/components/notification-bell";
 import { SelectField } from "@/components/fields";
 import { HistoryList } from "@/components/history-list";
 import { Pagination } from "@/components/pagination";
@@ -61,6 +62,7 @@ export default async function LeadDetail({
   const product = products.find((p) => p.id === lead.product_id);
   return (
     <>
+      <LeadNotificationRefresh key={id} eventCount={total} />
       <PageHeader
         eyebrow={"LEAD · " + lead.id.slice(0, 8).toUpperCase()}
         title={lead.name}

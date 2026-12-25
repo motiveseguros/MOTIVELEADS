@@ -75,7 +75,10 @@ export default async function Notifications({
         title="Notificações"
         description="Atribuições que aguardam atendimento e retornos de hoje ou atrasados. A leitura não altera o lead nem conclui o retorno."
         action={
-          <Link href="/agenda" className="text-link">
+          <Link
+            href="/agenda"
+            className="text-link inline-flex min-h-10 items-center"
+          >
             Abrir agenda →
           </Link>
         }

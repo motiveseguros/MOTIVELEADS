@@ -1,8 +1,24 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Bell } from "lucide-react";
+
+// A successful transition can remove the submitting form. Observe the
+// revalidated history instead, which also covers assignments and follow-ups.
+export function LeadNotificationRefresh({
+  eventCount,
+}: {
+  eventCount: number;
+}) {
+  const previous = useRef(eventCount);
+  useEffect(() => {
+    if (previous.current === eventCount) return;
+    previous.current = eventCount;
+    window.dispatchEvent(new Event("motive:notifications-changed"));
+  }, [eventCount]);
+  return null;
+}
 
 function Counter() {
   const [count, setCount] = useState<number | null>(null);

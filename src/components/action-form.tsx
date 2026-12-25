@@ -46,15 +46,7 @@ export function ActionForm({
 }) {
   // Keep one identity and the typed fields across failed submissions.
   const [initialId] = useState(requestId);
-  const [state, formAction] = useActionState<ActionState, FormData>(
-    async (previous, data) => {
-      const next = await action(previous, data);
-      if (typeof window !== "undefined" && next.success && data.has("lead_id"))
-        window.dispatchEvent(new Event("motive:notifications-changed"));
-      return next;
-    },
-    {},
-  );
+  const [state, formAction] = useActionState<ActionState, FormData>(action, {});
   const operation = state.nextRequestId ?? initialId;
   return (
     <form
