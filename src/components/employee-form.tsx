@@ -37,6 +37,7 @@ export function EmployeeForm({
         <Field
           label="Telefone"
           name="phone"
+          type="tel"
           defaultValue={employee?.phone}
           maxLength={25}
         />

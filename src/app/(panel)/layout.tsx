@@ -28,7 +28,7 @@ export default async function PanelLayout({
       <div className="shell">
         <header className="topbar">
           <div>
-            <small>WORKSPACE</small>
+            <small>ÁREA COMERCIAL</small>
             <p className="mt-1 text-xs font-semibold">Motive Corretora</p>
           </div>
           <div className="account">

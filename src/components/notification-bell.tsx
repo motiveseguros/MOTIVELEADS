@@ -30,11 +30,13 @@ function Counter() {
         if (!controller.signal.aborted) setCount(null);
       }
     }
+    window.addEventListener("motive:notifications-changed", refresh);
     void refresh();
     const timer = window.setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       current?.abort();
+      window.removeEventListener("motive:notifications-changed", refresh);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -46,7 +48,9 @@ function Counter() {
       ) : count > 0 ? (
         <span className="notice-count">
           {count > 99 ? "99+" : count}
-          <span className="sr-only"> não lidas</span>
+          <span className="sr-only">
+            {count === 1 ? " não lida" : " não lidas"}
+          </span>
         </span>
       ) : (
         <span className="sr-only">Nenhuma não lida</span>

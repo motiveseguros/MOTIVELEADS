@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { ReportFilters } from "@/components/report-filters";
 import { requireActor } from "@/lib/auth";
 import { catalog, pageNumber, team } from "@/lib/data";
 import { commercialReport } from "@/lib/reports";
@@ -48,7 +48,7 @@ export default async function Reports({
       </>
     );
   }
-  const f = parsed.data;
+  const f = admin ? parsed.data : { ...parsed.data, employee: "" };
   const page = pageNumber(
     typeof query.page === "string" ? query.page : undefined,
   );
@@ -68,19 +68,9 @@ export default async function Reports({
             ? "Acompanhe os resultados da equipe e a carteira atual."
             : "Resultados e atividades da sua carteira visível."
         }
-        action={
-          lines.length ? (
-            <Button asChild variant="outline">
-              <a href={href}>
-                <Download size={16} />
-                Exportar CSV
-              </a>
-            </Button>
-          ) : undefined
-        }
       />
       <section className="panel mb-6" aria-label="Filtros do relatório">
-        <form method="get" className="report-filters" key={href}>
+        <ReportFilters key={href} applied={f} canExport={lines.length > 0}>
           <Field
             label="De"
             name="start"
@@ -132,7 +122,7 @@ export default async function Reports({
               Mês atual
             </Link>
           </div>
-        </form>
+        </ReportFilters>
       </section>
       <section aria-label="Resultados do período">
         <h2>Resultados do período</h2>
@@ -145,7 +135,13 @@ export default async function Reports({
             [
               ["Ganhos", t.won, "Vendas fechadas"],
               ["Perdas", t.lost, "Sem fechamento"],
-              ["Taxa de fechamento", rate(t), t.won + t.lost + " encerrados"],
+              [
+                "Taxa de fechamento",
+                rate(t),
+                t.won +
+                  t.lost +
+                  (t.won + t.lost === 1 ? " encerrado" : " encerrados"),
+              ],
               ["Interações", t.interactions, "Contatos registrados"],
               ["Retornos concluídos", t.completed, "Cancelamentos excluídos"],
             ] as const
@@ -188,6 +184,11 @@ export default async function Reports({
       <section className="panel">
         <div className="panel-heading">
           <h2>Detalhes por {groupNames[f.group].toLowerCase()}</h2>
+          {visible.length > 0 && (
+            <span className="report-hint">
+              Role para os lados para ver todos os indicadores ↔
+            </span>
+          )}
         </div>
         {visible.length ? (
           <div

@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
-    include: ["tests/**/*.test.{ts,mjs}"],
+    include: ["tests/**/*.test.{ts,tsx,mjs}"],
     testTimeout: 30000,
     hookTimeout: 60000,
     fileParallelism: false,

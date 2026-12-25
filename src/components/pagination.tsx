@@ -16,7 +16,8 @@ export function Pagination({
   return (
     <div className="pagination">
       <span>
-        {total} registros · Página {page} de {pages}
+        {total} {total === 1 ? "registro" : "registros"} · Página {page} de{" "}
+        {pages}
       </span>
       <div>
         {page > 1 && <Link href={href(page - 1)}>Anterior</Link>}

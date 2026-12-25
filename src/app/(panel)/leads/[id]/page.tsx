@@ -71,6 +71,13 @@ export default async function LeadDetail({
           </Link>
         }
       />
+      {!closed && (
+        <a className="lead-shortcut text-link" href="#acoes-lead">
+          {actor.profile.role === "ADMIN"
+            ? "Ir para distribuição e atendimento ↓"
+            : "Ir para atendimento ↓"}
+        </a>
+      )}
       <div className="detail-grid">
         <div className="space-y-6">
           <section className="panel">
@@ -157,7 +164,12 @@ export default async function LeadDetail({
             <Pagination page={page} total={total} base={"/leads/" + id} />
           </section>
         </div>
-        <aside className="space-y-6">
+        <aside
+          id="acoes-lead"
+          tabIndex={-1}
+          aria-label="Ações da oportunidade"
+          className="space-y-6"
+        >
           {actor.profile.role === "ADMIN" && !closed && (
             <section className="panel">
               <div className="panel-heading">

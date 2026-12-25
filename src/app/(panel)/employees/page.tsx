@@ -19,7 +19,7 @@ export default async function Employees() {
         title="Funcionários"
         description="Gerencie acessos, especialidades e disponibilidade da equipe."
         action={
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button asChild variant="outline">
               <Link href="/products">Produtos</Link>
             </Button>
@@ -35,9 +35,17 @@ export default async function Employees() {
       <section className="panel">
         <div className="panel-heading">
           <h2>Equipe Motive</h2>
-          <span className="muted text-xs">{employees.length} funcionários</span>
+          <span className="muted text-xs">
+            {employees.length}{" "}
+            {employees.length === 1 ? "funcionário" : "funcionários"}
+          </span>
         </div>
-        <div className="table-scroll">
+        <div
+          className="table-scroll team-list"
+          role="region"
+          aria-label="Funcionários e acessos"
+          tabIndex={0}
+        >
           <table>
             <thead>
               <tr>
@@ -58,6 +66,7 @@ export default async function Employees() {
                     <small>{e.email}</small>
                   </td>
                   <td>
+                    <span className="mobile-label">Especialidades</span>
                     {specialties
                       .filter((s) => s.employee_id === e.id)
                       .map(
@@ -67,12 +76,17 @@ export default async function Employees() {
                       .join(" · ") || "Sem especialidades"}
                   </td>
                   <td>
+                    <span className="mobile-label">Disponibilidade</span>
                     <AvailabilityBadge value={e.availability} />
                   </td>
-                  <td>{e.active ? "Ativo" : "Inativo"}</td>
+                  <td>
+                    <span className="mobile-label">Acesso</span>
+                    {e.active ? "Ativo" : "Inativo"}
+                  </td>
                   <td>
                     <Link
-                      className="text-link inline-flex gap-2"
+                      className="text-link inline-flex items-center gap-2"
+                      aria-label={"Editar " + e.name}
                       href={"/employees/" + e.id}
                     >
                       Editar <ArrowUpRight size={14} />

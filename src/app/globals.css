@@ -6,13 +6,13 @@
   --color-primary-foreground: #fff;
   --color-secondary: #f1f4f6;
   --color-secondary-foreground: #243440;
-  --color-muted-foreground: #667580;
+  --color-muted-foreground: #536775;
   --color-accent: #edf1f4;
   --color-accent-foreground: #192d3a;
   --color-destructive: #b73131;
   --color-destructive-foreground: #fff;
   --color-input: #d9e0e5;
-  --color-ring: #d8653d;
+  --color-ring: #ac421d;
 }
 :root {
   --background: #fff;
@@ -42,7 +42,7 @@ a:focus-visible,
 button:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #df815f;
+  outline: 3px solid #ac421d;
   outline-offset: 3px;
 }
 h1 {
@@ -59,15 +59,16 @@ h3 {
   font-weight: 600;
 }
 .muted {
-  color: #667580;
+  color: #536775;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 2px;
   font-weight: 700;
   color: #8a695b;
 }
 .sidebar {
+  overflow-y: auto;
   background: #122935;
   color: #aebfc8;
   position: fixed;
@@ -139,7 +140,7 @@ h3 {
   margin-top: auto;
   border-top: 1px solid #2a404c;
   padding: 20px 10px 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
 }
 .shell {
@@ -156,7 +157,7 @@ h3 {
   gap: 20px;
 }
 .topbar small {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 1px;
   color: #7a8790;
 }
@@ -224,8 +225,8 @@ h3 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #71818d;
-  font-size: 11px;
+  color: #536775;
+  font-size: 12px;
 }
 .metric strong {
   display: block;
@@ -238,8 +239,8 @@ h3 {
 .metric small {
   display: block;
   margin-top: 8px;
-  color: #84929b;
-  font-size: 10px;
+  color: #526673;
+  font-size: 12px;
 }
 .metric:first-child {
   border-top: 3px solid #ce633d;
@@ -261,7 +262,7 @@ table {
   white-space: nowrap;
 }
 th {
-  font-size: 10px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
   color: #7b8a95;
@@ -277,7 +278,7 @@ td {
 td small {
   display: block;
   color: #89969e;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 6px;
 }
 tr:hover td {
@@ -298,7 +299,7 @@ tr:hover td {
   gap: 6px;
   padding: 5px 8px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   background: #f0f2f4;
@@ -427,7 +428,7 @@ textarea {
 .pagination {
   padding: 18px 24px;
   border-top: 1px solid #edf0f2;
-  font-size: 11px;
+  font-size: 12px;
   color: #7a8a95;
   display: flex;
   justify-content: space-between;
@@ -451,7 +452,7 @@ textarea {
   gap: 24px;
 }
 .details dt {
-  font-size: 11px;
+  font-size: 12px;
   color: #83909a;
   margin-bottom: 6px;
 }
@@ -493,7 +494,7 @@ textarea {
   font-size: 12px;
 }
 .timeline p {
-  font-size: 11px;
+  font-size: 12px;
   color: #7d8d97;
   margin-top: 5px;
   line-height: 1.6;
@@ -513,8 +514,8 @@ textarea {
   font-weight: 600;
 }
 .team-row small {
-  font-size: 10px;
-  color: #81929d;
+  font-size: 12px;
+  color: #526673;
 }
 .login-shell {
   min-height: 100vh;
@@ -578,7 +579,7 @@ textarea {
   height: 42px;
 }
 .login-note {
-  font-size: 11px;
+  font-size: 12px;
   color: #85929c;
   margin-top: 24px;
   line-height: 1.8;
@@ -622,8 +623,9 @@ textarea {
 @media (max-width: 900px) {
   .sidebar {
     position: static;
+    overflow: visible;
     width: auto;
-    padding: 20px;
+    padding: 12px 12px 6px;
   }
   .sidebar nav {
     display: flex;
@@ -638,7 +640,7 @@ textarea {
     display: none;
   }
   .brand {
-    margin-bottom: 15px;
+    margin-bottom: 6px;
   }
   .shell {
     margin-left: 0;
@@ -683,11 +685,14 @@ textarea {
   overflow-wrap: anywhere;
 }
 @media (max-width: 800px) {
+  .team-list table,
+  .team-list tbody,
   .lead-list table,
   .lead-list tbody {
     display: block;
     white-space: normal;
   }
+  .team-list thead,
   .lead-list thead {
     position: absolute;
     width: 1px;
@@ -695,6 +700,7 @@ textarea {
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .team-list tr,
   .lead-list tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -702,6 +708,7 @@ textarea {
     gap: 8px;
     border-top: 1px solid #edf0f2;
   }
+  .team-list td,
   .lead-list td {
     grid-column: 1/-1;
     border: 0;
@@ -919,7 +926,7 @@ textarea {
   text-align: center;
   color: #fff;
   background: #a44120;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 .notification-tabs {
@@ -1050,5 +1057,150 @@ textarea {
   .panel-body,
   .panel-heading {
     padding: 20px;
+  }
+}
+
+/* CORE-11 · Ações e navegação */
+.navigation-strip > button,
+.lead-shortcut,
+.team-list .mobile-label {
+  display: none;
+}
+.sidebar :focus-visible,
+.login-story :focus-visible {
+  outline-color: #ffae85;
+}
+.report-warning {
+  grid-column: 1/-1;
+  color: #8d381b;
+  font-weight: 600;
+}
+.report-warning:empty {
+  display: none;
+}
+.report-hint {
+  font-size: 12px;
+  color: #536775;
+}
+@media (min-width: 901px) {
+  .notification-list .text-link,
+  .text-link.inline-block,
+  .pagination a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+}
+.panel-heading:has(.report-hint) {
+  flex-wrap: wrap;
+}
+#acoes-lead {
+  scroll-margin-top: 16px;
+}
+#acoes-lead:focus-visible {
+  outline: 3px solid #ac421d;
+  outline-offset: 3px;
+}
+@media (max-width: 900px) {
+  .navigation-strip {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    align-items: center;
+  }
+  .navigation-strip > button {
+    display: grid;
+    place-items: center;
+    height: 40px;
+    background: #203e4e;
+    color: white;
+    border-radius: 6px;
+  }
+  .sidebar nav {
+    scrollbar-width: none;
+    padding: 0 6px;
+  }
+  .sidebar nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-item,
+  .nav-item.active {
+    padding: 10px 12px;
+    margin: 4px 0;
+    gap: 7px;
+    min-height: 40px;
+  }
+  .sidebar nav :focus-visible {
+    outline-offset: -3px;
+  }
+  .topbar {
+    padding: 8px 16px;
+    min-height: 56px;
+  }
+  .lead-shortcut {
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .text-link,
+  .pagination a,
+  .return-form summary {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .text-link {
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .report-hint {
+    display: none;
+  }
+  .team-list tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .team-list td:first-child {
+    font-size: 15px;
+  }
+  .team-list .mobile-label {
+    display: inline-block;
+    width: 8rem;
+    color: #536775;
+    font-weight: 600;
+  }
+  .team-list td:last-child a {
+    justify-content: center;
+    width: 100%;
+    background: #f1f4f6;
+    border-radius: 6px;
+  }
+  .team-list td {
+    white-space: normal;
+  }
+}
+@media (max-width: 600px) {
+  .login-shell {
+    grid-template-rows: auto 1fr;
+  }
+  .login-story {
+    min-height: 0;
+    padding: 16px 20px;
+    gap: 0;
+  }
+  .login-story > div:not(.brand) {
+    display: none;
+  }
+  .login-content {
+    padding: 20px;
+    align-items: start;
+  }
+  .login-box > svg {
+    display: none;
+  }
+  .login-box h2 {
+    font-size: 23px;
+  }
+  .topbar {
+    padding-block: 8px;
   }
 }
